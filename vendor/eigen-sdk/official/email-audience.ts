@@ -37,13 +37,20 @@ export type ModuleEmailAudience = {
   lists(): Promise<EmailAudienceList[]>
   /**
    * The people on these lists changed after `cursor` (by `updated_at`, then `id`), oldest first, at
-   * most `limit` (1–500). `null` = from the start. An unknown list id contributes nothing.
+   * most `limit` (1–500). `null` = from the start. An unknown list id contributes nothing. Only rows
+   * last changed at least 5 seconds ago are answered (`updated_at` is the app's clock: a write
+   * committing late must not land behind a cursor that moved on); a newer change comes on a later read.
    */
   changedSince(listIds: string[], cursor: EmailAudienceCursor | null, limit: number): Promise<EmailAudienceContact[]>
 }
 
+/** What the host adds to a module's context for this service. */
+export type WithEmailAudience = { emailAudience: ModuleEmailAudience }
+
+/** Email's audience of this module's context; throws when the host injected none. */
 export function emailAudienceOf(ctx: OfficialModuleContext): ModuleEmailAudience {
-  const audience = (ctx as OfficialModuleContext & { emailAudience?: ModuleEmailAudience }).emailAudience
-  if (!audience) throw new Error('emailAudienceOf: this host provides no ctx.emailAudience (coreApi 1.10.0 or newer)')
+  const audience = (ctx as OfficialModuleContext & Partial<WithEmailAudience>).emailAudience
+  if (!audience)
+    throw new Error(`module ${ctx.moduleId}: its context has no email audience (the core's module host injects ctx.emailAudience from coreApi 1.10.0 on)`)
   return audience
 }

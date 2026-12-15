@@ -137,7 +137,8 @@ The CRM keeps its own People; Contacts stays its own module. An admin switches *
   off …"). A private contact, or one shared with some people only, never enters the CRM: the port does
   not show it. Two-way for the identity fields.
 - **`email_list`** (one per list): the people on one of Email's contact lists (`emailAudienceOf(ctx)`,
-  every status), **one-way** into the CRM: the CRM never rewrites what a subscriber entered. No list
+  subscribed and unsubscribed; a pending address — double opt-in not yet confirmed — waits until it is
+  confirmed, since anyone can type an address into a form), **one-way** into the CRM: the CRM never rewrites what a subscriber entered. No list
   syncs until an admin picks it.
 
 Each source is `on` or off and `keepSyncing` or a one-off import. Switching on (from off) starts from the

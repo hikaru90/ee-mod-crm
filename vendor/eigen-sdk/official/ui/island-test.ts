@@ -65,8 +65,9 @@ export function createIslandTestHost(overrides: Partial<IslandHostApi> = {}): Is
       state = next
     },
     pageState: () => state,
-    submit: (form, submitter) => {
-      const fd = new FormData(form, submitter)
+    submit: (form, submitter, body) => {
+      // What the island's enhance captured at submit time, as the core host posts it.
+      const fd = body ?? new FormData(form, submitter)
       const fields: Record<string, string[]> = {}
       for (const k of new Set(fd.keys())) fields[k] = fd.getAll(k).map(String)
       const action = submitter?.hasAttribute('formaction')

@@ -206,3 +206,10 @@ export type RelatedGroup = { id: string; title: string; records: (RecordRef & { 
 export type SearchMembers = (query: string) => Promise<MemberRef[]>
 /** Searches records a relation attribute may point at. */
 export type SearchRecords = (attribute: RecordAttribute, query: string) => Promise<RecordRef[]>
+
+/** The record page's tabs, in order (a tab shows only when its body is passed). */
+export const RECORD_TABS = ['activity', 'notes', 'lists', 'related'] as const
+export type RecordTab = (typeof RECORD_TABS)[number]
+
+/** One choice in a picker: an option or stage (with its tone), a member or a record (with a picture). */
+export type PickerOption = { id: string; title: string; color?: RecordColor; image?: string | null }

@@ -49,7 +49,12 @@ export type ContactsSyncPatch = {
 }
 
 export type ContactsSync = {
-  /** Team-shared contacts changed after `cursor` (by `updated_at`, then `id`), oldest first, at most `limit` (1–500). `null` = from the start. */
+  /**
+   * Team-shared contacts changed after `cursor` (by `updated_at`, then `id`), oldest first, at most
+   * `limit` (1–500). `null` = from the start. Only contacts last changed at least 5 seconds ago are
+   * answered (`updated_at` is the app's clock: a write committing late must not land behind a cursor
+   * that moved on); a newer change comes on a later read.
+   */
   changedSince(cursor: ContactsSyncCursor | null, limit: number): Promise<ContactsSyncEntry[]>
   /** These contacts as they are now; an id that is gone or no longer team-shared is left out. At most 500 ids. */
   get(ids: string[]): Promise<ContactsSyncEntry[]>

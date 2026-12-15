@@ -485,8 +485,14 @@ function patchTouches(p: ContactsSyncPatch, field: SyncField): boolean {
   }
 }
 
-/** A person on one of Email's lists into the CRM (one-way). */
+/**
+ * A person on one of Email's lists into the CRM (one-way). A pending one (double opt-in, not yet
+ * confirmed) is left out: anyone can type an address into a form, so it is not known to be theirs.
+ * Confirming moves the row's `updated_at`, so they arrive on a later pull. Unsubscribed people stay
+ * people the company was in touch with and are synced.
+ */
 export async function syncAudience(d: SyncDeps, schema: PeopleSchema, entry: EmailAudienceContact, run: SyncRun): Promise<void> {
+  if (entry.status === 'pending') return
   const env: EntryEnv = { d, schema, actor: syncActor('email'), at: d.now() }
   const raw = audienceFields(entry)
   const got = await linkFor(env, 'email', entry.id, entry.listId, raw.email_addresses ?? [])

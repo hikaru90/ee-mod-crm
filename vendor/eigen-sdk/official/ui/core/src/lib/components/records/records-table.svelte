@@ -143,8 +143,13 @@
     editing = { row: row.id, attribute, anchor }
   }
 
-  function endEdit(): void {
+  /**
+   * Back to the grid once the editor has gone: its popover traps focus, so focusing the grid while it
+   * is still mounted is pulled back into the editor, which then unmounts and leaves focus on the body.
+   */
+  async function endEdit(): Promise<void> {
     editing = null
+    await tick()
     grid?.focus({ preventScroll: true })
   }
 
@@ -580,7 +585,7 @@
       {searchMembers}
       {searchRecords}
       oncommit={(value) => commit(row.id, edit.attribute, value)}
-      onclose={endEdit}
+      onclose={() => void endEdit()}
     />
   {/if}
 {/if}

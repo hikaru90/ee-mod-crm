@@ -246,7 +246,7 @@
       <Popover.Trigger class={TOOL_BUTTON} data-testid="records-filter-button">
         <ListFilter class="size-3.5" aria-hidden="true" />{m.records_filter()}
         {#if activeFilters}<span class="rounded-full bg-muted px-1.5 tabular-nums">{activeFilters}</span>{/if}
-        <kbd class="hidden rounded border border-border px-1 font-mono text-[10px] text-muted-foreground sm:inline">/</kbd>
+        <kbd class="hidden rounded border border-border px-1 font-mono text-xs text-muted-foreground sm:inline">/</kbd>
       </Popover.Trigger>
       <Popover.Content align="start" class="w-[34rem] max-w-[calc(100vw-2rem)] gap-2 p-2" data-testid="records-filter-popover">
         {#if view.filters.length}

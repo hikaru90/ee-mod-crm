@@ -1,11 +1,11 @@
 {
   "$comment": "Written by the core's scripts/sdk-vendor.mjs: the core sources the UI kit reaches, copied with $lib rewritten to relative paths. Never edit; re-vendor.",
-  "commit": "bf56af759fc6f97a51c46e8041a7571e5a4bfdff",
+  "commit": "6f443e581a2661f8145719e67ce48476f1d79232",
   "files": [
     {
       "path": "official/ui/core/contracts/official-module.ts",
       "source": "contracts/official-module.ts",
-      "sha256": "30385467d5da0d1444c8ce07ea0656ee5cf6f3e0b8aba55c1f618d55193e0252"
+      "sha256": "be28ec5c62f40a2615d24904a5530133cdffe8e084f7ce20076d0f3fe72ec1ec"
     },
     {
       "path": "official/ui/core/src/lib/access/capabilities.ts",
@@ -190,7 +190,7 @@
     {
       "path": "official/ui/core/src/lib/components/records/editors/option-picker.svelte",
       "source": "src/lib/components/records/editors/option-picker.svelte",
-      "sha256": "76324bca7d5a933e7f15be5c4bd4dc15b1678ba923c50de8df760ddb394ccac8"
+      "sha256": "972e742fe1234ab3a597bc9db9cc1839322f57d94d648b79ca1f4839af5aacb5"
     },
     {
       "path": "official/ui/core/src/lib/components/records/editors/value-display.svelte",
@@ -200,12 +200,12 @@
     {
       "path": "official/ui/core/src/lib/components/records/editors/value-editor.svelte",
       "source": "src/lib/components/records/editors/value-editor.svelte",
-      "sha256": "cf4054ada1680f6026b8ecb52107e56a868a761072425826b9c986e20d2029b4"
+      "sha256": "b5acbe4c8bd3971cfa751d6466b74e37906fc8371401519783c84bc35d3751da"
     },
     {
       "path": "official/ui/core/src/lib/components/records/filter-operand.svelte",
       "source": "src/lib/components/records/filter-operand.svelte",
-      "sha256": "dd0538a711a8019344df6c70bed87e0859e1ade73f5736391b4c0231df6a5249"
+      "sha256": "4bcb224fdb411f7303f5b127a55a1217d73f0e04c42eddf3131af8468c6dfd6a"
     },
     {
       "path": "official/ui/core/src/lib/components/records/format.ts",
@@ -215,12 +215,12 @@
     {
       "path": "official/ui/core/src/lib/components/records/index.ts",
       "source": "src/lib/components/records/index.ts",
-      "sha256": "b9b99e3c30babbe97c03a878229188fde5bd773674c52823b08c291a36372714"
+      "sha256": "e3b07fea58a2f9c39095b22af06e67de187fb801c67b7a45d04f50a4ad54dd08"
     },
     {
       "path": "official/ui/core/src/lib/components/records/record-fields.svelte",
       "source": "src/lib/components/records/record-fields.svelte",
-      "sha256": "eb5d3d406e4254fd26c5cfe2c422ce96e972163ecf8912d41f0803fe56c37760"
+      "sha256": "584178c4d94a5f56f497098ef475efca91de8361bc9bd5397f215d1899f201cd"
     },
     {
       "path": "official/ui/core/src/lib/components/records/record-highlights.svelte",
@@ -235,7 +235,7 @@
     {
       "path": "official/ui/core/src/lib/components/records/record-page.svelte",
       "source": "src/lib/components/records/record-page.svelte",
-      "sha256": "9e35634ae657ad9d794269424a05a9e41022e052b81b41d1e86388e988ff7cb4"
+      "sha256": "f92050a2780dd22ddf397761c058e358beaa9289c1339a8a6098f4b080ebf323"
     },
     {
       "path": "official/ui/core/src/lib/components/records/record-timeline.svelte",
@@ -250,12 +250,12 @@
     {
       "path": "official/ui/core/src/lib/components/records/records-table.svelte",
       "source": "src/lib/components/records/records-table.svelte",
-      "sha256": "943abc6b028dd798e209a36bd306fc4422c3487aaea5893c102d2bd8c2fb6f38"
+      "sha256": "439aa943ac6fea56bc1a8b2e4dbdc63ecbedae9e81b632be2058f0445456d993"
     },
     {
       "path": "official/ui/core/src/lib/components/records/records-toolbar.svelte",
       "source": "src/lib/components/records/records-toolbar.svelte",
-      "sha256": "229c23bf786ee01f2d7e208ddd9961e4957ee191ddadd68cd16cdf142bfd797e"
+      "sha256": "b6fa8643a72d50a95435cd58a9e625d0815fb761028de1d5f08603bc81cc55f9"
     },
     {
       "path": "official/ui/core/src/lib/components/records/related-records.svelte",
@@ -275,7 +275,7 @@
     {
       "path": "official/ui/core/src/lib/components/records/types.ts",
       "source": "src/lib/components/records/types.ts",
-      "sha256": "01d813e90b37bc3957a1d3626679767fa9684e566686649db2e8afe228e0c889"
+      "sha256": "e63cf7db04bae0d93859f8a5c84be65d247fc7dfba7d2ef93b6c0f0a3e80e23c"
     },
     {
       "path": "official/ui/core/src/lib/components/records/view.ts",
@@ -635,7 +635,7 @@
     {
       "path": "official/ui/core/src/lib/module-host/island-host-api.ts",
       "source": "src/lib/module-host/island-host-api.ts",
-      "sha256": "e52f9ce7aaf6c039d59d4138e92dd02454e7f55b89dae59a29ce24faec6c6ddd"
+      "sha256": "1c575d06dacaa443e90f5e0ee4bb9787345accb3f254e639265732bc1e33631b"
     },
     {
       "path": "official/ui/core/src/lib/module-host/island-mount.ts",
@@ -670,7 +670,7 @@
     {
       "path": "official/ui/core/src/lib/module-kit/shims/forms.ts",
       "source": "src/lib/module-kit/shims/forms.ts",
-      "sha256": "c355425900d8f51bdcc30c0db26568cf6440b2863560f0053b3f69aaf1c235b9"
+      "sha256": "121aa5021fd0ce478233b3e64274009467d8cc66fa7ad18e9ad841e083019bdc"
     },
     {
       "path": "official/ui/core/src/lib/module-kit/shims/island.svelte.ts",
@@ -785,7 +785,7 @@
     {
       "path": "official/ui/core/src/lib/shell/module-icon.ts",
       "source": "src/lib/shell/module-icon.ts",
-      "sha256": "6d6d22a2e287f3897da9e1a5a6951111b7e45c2fa3b11d41456703866826ae6c"
+      "sha256": "08df9d0585f8007484998e592256116c1c42b7424913a9374ea0f3745e84f3a6"
     },
     {
       "path": "official/ui/core/src/lib/shell/module-tone.ts",
@@ -860,7 +860,7 @@
     {
       "path": "official/ui/core/src/lib/voice/microphone.ts",
       "source": "src/lib/voice/microphone.ts",
-      "sha256": "89bd363011797ce2bd2acb4bfb2b58e84c6a49b3185d5ac8dd26406daf5c1e59"
+      "sha256": "76bd6e82dda06be1e1fad1462eac48bdf238955a733fb97c13788a516ddeb5ba"
     },
     {
       "path": "official/ui/core/src/lib/voice/transcribe-voice-clip.ts",

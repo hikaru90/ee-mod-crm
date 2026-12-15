@@ -6,6 +6,7 @@ import CalendarDays from '@lucide/svelte/icons/calendar-days'
 import Contact from '@lucide/svelte/icons/contact'
 import FolderKanban from '@lucide/svelte/icons/folder-kanban'
 import Globe from '@lucide/svelte/icons/globe'
+import Handshake from '@lucide/svelte/icons/handshake'
 import HardDrive from '@lucide/svelte/icons/hard-drive'
 import LifeBuoy from '@lucide/svelte/icons/life-buoy'
 import Mail from '@lucide/svelte/icons/mail'
@@ -27,6 +28,7 @@ const SHELL_ICON_COMPONENTS: Record<ShellIcon, Component> = {
   'calendar-days': CalendarDays,
   contact: Contact,
   globe: Globe,
+  handshake: Handshake,
   'hard-drive': HardDrive,
   'life-buoy': LifeBuoy,
   'messages-square': MessagesSquare,

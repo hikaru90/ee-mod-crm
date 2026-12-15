@@ -100,5 +100,7 @@ export type { DriveActor, DriveErrorCode, DriveFilesPort, DriveGrantEntry, Drive
 export * from './random-uuid'
 // ── CRM groundwork (appended): the interaction ledger (ctx.interactions; plan/phase-crm.md §3.1) ──
 export * from './interactions'
-// CRM C5 (appended): Email's audience, read-only (ctx.emailAudience; emailAudienceOf).
+// ── calls on the SDK (appended, coreApi 1.7.0): bell notices from a module (ctx.notifications) ──
+export * from './notifications'
+// ── CRM C5 (appended, coreApi 1.10.0): Email's audience, read-only (ctx.emailAudience; plan/phase-crm.md §6) ──
 export * from './email-audience'

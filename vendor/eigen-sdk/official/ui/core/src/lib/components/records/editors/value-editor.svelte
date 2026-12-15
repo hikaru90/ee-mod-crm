@@ -1,7 +1,8 @@
 <script lang="ts">
   import { m } from '../../../paraglide/messages.js'
   import type { RecordAttribute, RecordValue, Ref, SearchMembers, SearchRecords } from '../types'
-  import OptionPicker, { type PickerOption } from './option-picker.svelte'
+  import OptionPicker from './option-picker.svelte'
+  import type { PickerOption } from '../types'
 
   /**
    * The editor of one value, for its type (shared by the table's cells and the record page's fields;
@@ -29,7 +30,6 @@
   if (attribute.readonly || attribute.type === 'ai') throw new Error(`records: ${attribute.slug} is read-only and has no editor`)
 
   const textLike = $derived(['text', 'email', 'phone', 'url', 'number', 'currency', 'date'].includes(attribute.type))
-  // svelte-ignore state_referenced_locally
   let draft = $state(initialDraft())
   let invalid = $state(false)
   let finished = false
@@ -169,7 +169,7 @@
       <!-- svelte-ignore a11y_autofocus -->
       <textarea
         bind:this={field}
-        class="min-h-24 w-full resize-y rounded-md bg-transparent px-2 py-1.5 text-sm outline-none"
+        class="min-h-24 w-full resize-y rounded-md bg-transparent px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
         bind:value={draft}
         {onkeydown}
         {onblur}
@@ -182,7 +182,7 @@
       <input
         bind:this={field}
         class={[
-          'h-8 w-full rounded-md bg-transparent px-2 text-sm outline-none',
+          'h-8 w-full rounded-md bg-transparent px-2 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring',
           attribute.type === 'number' || attribute.type === 'currency' ? 'text-right tabular-nums' : '',
         ]}
         type={inputType}

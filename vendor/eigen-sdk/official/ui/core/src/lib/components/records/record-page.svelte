@@ -1,9 +1,5 @@
-<script lang="ts" module>
-  export const RECORD_TABS = ['activity', 'notes', 'lists', 'related'] as const
-  export type RecordTab = (typeof RECORD_TABS)[number]
-</script>
-
 <script lang="ts">
+  import { RECORD_TABS, type RecordTab } from './types'
   import type { Snippet } from 'svelte'
   import UserAvatar from '../user-avatar.svelte'
   import { m } from '../../paraglide/messages.js'

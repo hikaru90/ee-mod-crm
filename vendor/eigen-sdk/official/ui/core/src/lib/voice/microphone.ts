@@ -8,6 +8,9 @@
  * judged only once the browser lists real devices — i.e. after the default microphone opened,
  * so permission is granted (before that, enumerateDevices hides ids and labels):
  * - still listed → the device is there but would not open: an explicit error naming it;
+ * - the id no longer listed, but a device with the chosen microphone's remembered name is (browsers
+ *   rotate device ids after a permission reset or an OS device change; wish 8ae3aec6) → the same
+ *   microphone under its new id: the choice is updated to it and that device records;
  * - no longer listed → a stale choice (ids change across browsers, permission resets, an
  *   unplugged headset): it is cleared from Audio devices and the default microphone records,
  *   and the caller shows the person {@link STALE_MICROPHONE_NOTE} — visible, not silent.
@@ -18,9 +21,26 @@ import {
   forget,
   micConstraints,
   readRemembered,
+  remember,
   type DeviceInfo,
   type DeviceStorage,
 } from '../calls/devices'
+
+/**
+ * The chosen microphone's name, remembered beside the choice (`ee.calls.devices` holds only the
+ * id, and ids rotate). Written by Audio devices when a microphone is chosen.
+ */
+export const MICROPHONE_LABEL_KEY = 'ee.voice.microphone-label'
+
+export function rememberMicrophoneLabel(storage: DeviceStorage, label: string | null): void {
+  if (label) storage.setItem(MICROPHONE_LABEL_KEY, label)
+  else storage.setItem(MICROPHONE_LABEL_KEY, '')
+}
+
+export function readMicrophoneLabel(storage: DeviceStorage): string | null {
+  const label = storage.getItem(MICROPHONE_LABEL_KEY)
+  return label ? label : null
+}
 
 export type MicrophoneDeps = {
   getUserMedia: (constraints: MediaStreamConstraints) => Promise<MediaStream>
@@ -88,6 +108,19 @@ export async function openMicrophone(deps: MicrophoneDeps): Promise<OpenedMicrop
       throw new ChosenMicrophoneUnavailable(null, { cause: err })
     }
     const chosen = listed.find((d) => d.id === id)
+    const label = readMicrophoneLabel(deps.storage)
+    const renamed = !chosen && label ? listed.find((d) => d.label === label) : undefined
+    if (renamed) {
+      // The same microphone under a new id: remember the new id and record from exactly it.
+      stop(defaultStream)
+      console.warn('[voice] the chosen microphone has a new device id; the choice follows it by its name', { label })
+      remember(deps.storage, 'audioinput', renamed.id)
+      try {
+        return { stream: await deps.getUserMedia({ audio: { deviceId: { exact: renamed.id } } }), staleChoiceCleared: false }
+      } catch (renamedErr) {
+        throw new ChosenMicrophoneUnavailable(renamed.label, { cause: renamedErr })
+      }
+    }
     if (chosen || listed.length === 0) {
       // Still there (busy, or it rejects the request), or nothing listed to judge by.
       stop(defaultStream)
@@ -95,6 +128,7 @@ export async function openMicrophone(deps: MicrophoneDeps): Promise<OpenedMicrop
     }
     console.warn('[voice] the chosen microphone is no longer listed; cleared, recording from the default', err)
     forget(deps.storage, 'audioinput')
+    rememberMicrophoneLabel(deps.storage, null)
     return { stream: defaultStream, staleChoiceCleared: true }
   }
 }

@@ -379,9 +379,19 @@ describe('the sync pass: Email’s audience (into the CRM only)', () => {
     // Unsubscribing deletes nothing; the member's name and their removal of the address stand.
     expect((await person(eve)).values).toMatchObject({ name: ['Eve E.'], email_addresses: ['eve@work.com'] })
 
+    audience.put({ id: 'm4', listId: 'l1', email: 'pat@x.com', firstName: 'Pat', lastName: null, status: 'pending' })
     step(4)
-    audience.put({ id: 'm1', listId: 'l1', email: 'eve@new.com', firstName: 'Evelyn', lastName: 'Example' })
+    await pass()
+    // Not confirmed yet: not theirs for sure, so not in the CRM; confirming brings them in.
+    expect(await store.syncLink('email', 'm4')).toBeNull()
+    audience.put({ id: 'm4', listId: 'l1', email: 'pat@x.com', firstName: 'Pat', lastName: null, status: 'subscribed' })
     step(5)
+    await pass()
+    expect(await store.syncLink('email', 'm4')).not.toBeNull()
+
+    step(6)
+    audience.put({ id: 'm1', listId: 'l1', email: 'eve@new.com', firstName: 'Evelyn', lastName: 'Example' })
+    step(7)
     await pass()
     expect((await person(eve)).values).toMatchObject({ name: ['Evelyn Example'], email_addresses: ['eve@new.com', 'eve@work.com'] })
   })

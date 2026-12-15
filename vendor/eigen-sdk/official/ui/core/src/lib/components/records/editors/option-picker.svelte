@@ -1,11 +1,5 @@
-<script lang="ts" module>
-  import type { RecordColor } from '../types'
-
-  /** One choice in a picker: an option or stage (with its tone), a member or a record (with a picture). */
-  export type PickerOption = { id: string; title: string; color?: RecordColor; image?: string | null }
-</script>
-
 <script lang="ts">
+  import type { PickerOption } from '../types'
   import Check from '@lucide/svelte/icons/check'
   import Loader from '@lucide/svelte/icons/loader'
   import { onMount } from 'svelte'
@@ -133,7 +127,7 @@
   <div class="flex items-center gap-2 border-b border-border px-2.5 py-2">
     <!-- svelte-ignore a11y_autofocus -->
     <input
-      class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+      class="min-w-0 flex-1 rounded-sm bg-transparent text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
       placeholder={m.records_search()}
       value={query}
       {oninput}

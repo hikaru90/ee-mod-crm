@@ -1030,3 +1030,102 @@ export function memoryBrainEntities(options: {
     },
   }
 }
+
+// ── calls on the SDK (appended, coreApi 1.7.0): bell notices (ctx.notifications) ──────────────────
+import type { HostNotifications, ModuleNoticeInput } from './notifications'
+
+/**
+ * In-memory bell notices (the semantics of $lib/server/notifications/module-notices): one per
+ * module, person and key; `notices` lists what was added, `pushed` the inbox keys a live host would
+ * have pushed (only newly added ones). Missing key/title or an href that is no app path throws.
+ */
+export function memoryNotifications(): HostNotifications & {
+  notices: Array<{ moduleId: string; personId: string } & ModuleNoticeInput>
+  pushed: string[]
+} {
+  const notices: Array<{ moduleId: string; personId: string } & ModuleNoticeInput> = []
+  const pushed: string[] = []
+  return {
+    notices,
+    pushed,
+    async notify(moduleId, personId, notice) {
+      if (!personId || !notice.key?.trim() || !notice.title?.trim()) throw new Error(`module ${moduleId}: notify needs a person, a key and a title`)
+      if (!notice.href.startsWith('/') || notice.href.startsWith('//')) throw new Error(`module ${moduleId}: notify: href must be a path in the app`)
+      const key = notice.key.trim()
+      if (notices.some((n) => n.moduleId === moduleId && n.personId === personId && n.key === key)) return { added: false }
+      notices.push({ moduleId, personId, ...notice, key })
+      pushed.push(`module:${moduleId}:${key}`)
+      return { added: true }
+    },
+  }
+}
+
+// ── CRM C5 (appended, coreApi 1.10.0): Email's audience in memory (ctx.emailAudience) ──────────────
+import type { EmailAudienceContact, EmailAudienceCursor, EmailAudienceList, ModuleEmailAudience } from './email-audience'
+
+/** An ISO time as microseconds since the epoch (Postgres' precision: digits past the millisecond count too). */
+function isoMicros(iso: string): number {
+  const ms = Date.parse(iso)
+  if (Number.isNaN(ms)) throw new TypeError(`memoryEmailAudience: not an ISO 8601 time: ${iso}`)
+  const fraction = /\.(\d+)/.exec(iso)?.[1] ?? ''
+  const micros = fraction.length > 3 ? Number(fraction.slice(3, 6).padEnd(3, '0')) : 0
+  // Exact as a number: microseconds since 1970 stay far below 2^53.
+  return ms * 1000 + micros
+}
+
+/**
+ * Email's audience in memory (the semantics of the core's email/platform/audience-read): `lists()`
+ * by name with each list's size, `changedSince` by (updatedAt, id) after the cursor, oldest first,
+ * a limit outside 1–500 throws. `put(contact)` adds or changes a contact the way Email would
+ * (updatedAt moves to a later time unless given), `remove(id)` deletes one, `addList` adds a list.
+ */
+export function memoryEmailAudience(seed: { lists?: Array<{ id: string; name: string }>; contacts?: EmailAudienceContact[] } = {}): ModuleEmailAudience & {
+  addList(list: { id: string; name: string }): void
+  put(contact: Omit<EmailAudienceContact, 'updatedAt'> & { updatedAt?: string }): EmailAudienceContact
+  remove(id: string): void
+} {
+  const lists = new Map<string, { id: string; name: string }>()
+  const contacts = new Map<string, EmailAudienceContact>()
+  let clock = Date.parse('2026-01-01T00:00:00.000Z')
+  for (const l of seed.lists ?? []) lists.set(l.id, { ...l })
+  for (const c of seed.contacts ?? []) {
+    if (!lists.has(c.listId)) throw new Error(`memoryEmailAudience: contact ${c.id} is on list ${c.listId}, which the seed does not have`)
+    contacts.set(c.id, { ...c })
+    clock = Math.max(clock, Date.parse(c.updatedAt))
+  }
+  const order = (a: EmailAudienceContact, b: EmailAudienceContact) => {
+    const d = isoMicros(a.updatedAt) - isoMicros(b.updatedAt)
+    return d < 0 ? -1 : d > 0 ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+  }
+  const after = (c: EmailAudienceContact, cursor: EmailAudienceCursor) => order(c, { ...c, updatedAt: cursor.updatedAt, id: cursor.id }) > 0
+  return {
+    async lists(): Promise<EmailAudienceList[]> {
+      return [...lists.values()]
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : 1))
+        .map((l) => ({ id: l.id, name: l.name, contacts: [...contacts.values()].filter((c) => c.listId === l.id).length }))
+    },
+    async changedSince(listIds, cursor, limit) {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new RangeError(`emailAudience.changedSince: limit must be a whole number from 1 to 500, got ${limit}`)
+      const wanted = new Set(listIds)
+      return [...contacts.values()]
+        .filter((c) => wanted.has(c.listId) && (cursor === null || after(c, cursor)))
+        .sort(order)
+        .slice(0, limit)
+        .map((c) => ({ ...c }))
+    },
+    addList(list) {
+      lists.set(list.id, { ...list })
+    },
+    put(contact) {
+      if (!lists.has(contact.listId)) throw new Error(`memoryEmailAudience: no list ${contact.listId}`)
+      // A given time moves the clock too: a later put without one is always after it.
+      clock = contact.updatedAt === undefined ? clock + 1 : Math.max(clock, Date.parse(contact.updatedAt))
+      const row: EmailAudienceContact = { ...contact, email: contact.email.trim().toLowerCase(), updatedAt: contact.updatedAt ?? new Date(clock).toISOString() }
+      contacts.set(row.id, row)
+      return { ...row }
+    },
+    remove(id) {
+      contacts.delete(id)
+    },
+  }
+}

@@ -1,7 +1,8 @@
 <script lang="ts">
   import * as Popover from '../ui/popover'
   import { m } from '../../paraglide/messages.js'
-  import OptionPicker, { type PickerOption } from './editors/option-picker.svelte'
+  import OptionPicker from './editors/option-picker.svelte'
+  import type { PickerOption } from './types'
   import { TONE } from './format'
   import { FIELD } from './styles'
   import type { FilterClause, FilterValue, RecordAttribute, Ref, SearchMembers, SearchRecords } from './types'

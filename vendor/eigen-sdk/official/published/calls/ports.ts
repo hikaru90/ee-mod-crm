@@ -50,6 +50,14 @@ export type CallsScheduler = {
     callId: string,
     input: { guests: string[]; timeZone: string },
   ): Promise<{ ok: true; invited: number } | { ok: false; code: CallsRefusalCode; message: string }>
+  /** Move a meeting this person set up to a new time (calls.reschedule): the call keeps its room, people and agenda; invited people and guests are told the new time. */
+  reschedule(
+    userId: string,
+    callId: string,
+    input: { startsAt: Date; durationMinutes: number; timeZone: string },
+  ): Promise<{ ok: true } | { ok: false; code: CallsRefusalCode; message: string }>
+  /** Call off a planned meeting this person set up (calls.cancel): it leaves every upcoming list; invited people and guests are told. A call that already started or ended refuses (conflict). */
+  cancel(userId: string, callId: string): Promise<{ ok: true } | { ok: false; code: CallsRefusalCode; message: string }>
 }
 
 /**
