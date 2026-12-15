@@ -100,16 +100,19 @@
           {/if}
           {#if suggestion}
             <div
-              class="mt-0.5 mb-1 flex min-w-0 items-center gap-2 rounded-md border border-dashed border-border px-2 py-1 text-sm"
+              class="mt-0.5 mb-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-dashed border-border px-2 py-1.5 text-sm"
               role="group"
               aria-label={m.records_suggestion_for({ attribute: attribute.title, value: valueText(attribute, suggestion.value) })}
               data-testid="record-suggestion"
             >
-              <Sparkles class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span class="min-w-0 flex-1">
-                <span class="block"><ValueDisplay {attribute} value={suggestion.value} wrap /></span>
-                {#if suggestion.source}<span class="block text-xs text-muted-foreground">{suggestion.source}</span>{/if}
-              </span>
+              <div class="flex w-full min-w-0 items-start gap-2">
+                <Sparkles class="mt-1 size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <div class="min-w-0 flex-1 text-left">
+                  <div class="flex justify-start"><ValueDisplay {attribute} value={suggestion.value} wrap /></div>
+                  {#if suggestion.source}<p class="text-xs text-muted-foreground">{suggestion.source}</p>{/if}
+                </div>
+              </div>
+              <div class="ml-auto flex items-center gap-1">
               {#if onAcceptSuggestion}
                 {@const accept = onAcceptSuggestion}
                 <button
@@ -133,6 +136,7 @@
                   <X class="size-3.5" aria-hidden="true" />
                 </button>
               {/if}
+              </div>
             </div>
           {/if}
         </dd>

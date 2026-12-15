@@ -112,6 +112,25 @@ export type InteractionSummary = {
 
 export type InteractionReportResult = { stored: number; skipped: number }
 
+/**
+ * Appended (CRM, coreApi 1.6.0): one aggregate asked of `summaryOf` — the caller's own `key` (e.g. a
+ * record id) and what it covers: email `addresses` and/or web `domains` (each a domain, host, URL or
+ * address → its registrable domain: every address at it or at a subdomain of it; a free-mail domain
+ * is refused, it never identifies an organisation). At least one address or domain per key.
+ */
+export type InteractionSummaryKey = { key: string; addresses?: string[]; domains?: string[] }
+
+/**
+ * One key at a glance (`summaryOf`): InteractionSummary's shape with the caller's `key` instead of an
+ * address. An exchange that reaches several of the key's addresses (or domains) counts once, in the
+ * totals and per member.
+ */
+export type InteractionKeySummary = Omit<InteractionSummary, 'address'> & { key: string }
+
+/** Keys per `summaryOf` call (a CRM page of records), and addresses + domains across them. */
+export const INTERACTION_SUMMARY_MAX_KEYS = 200
+export const INTERACTION_SUMMARY_MAX_TERMS = 2000
+
 /** `backfill`: these already happened (a module's backfill): stored without `interactions.recorded`. */
 export type InteractionReportOptions = { backfill?: boolean }
 
@@ -183,6 +202,8 @@ export type HostInteractions = {
   summary(addresses: string[], now?: Date): Promise<InteractionSummary[]>
   /** Whether a member keeps their own sources out of the ledger (a module may skip work for them). */
   isOptedOut(memberUserId: string): Promise<boolean>
+  /** Appended (CRM, coreApi 1.6.0): one aggregate per key, in the keys' order (InteractionSummaryKey). */
+  summaryOf(keys: InteractionSummaryKey[], now?: Date): Promise<InteractionKeySummary[]>
 }
 
 /** The ledger as one module sees it. */
@@ -193,6 +214,12 @@ export type ModuleInteractions = {
   list(query: InteractionQuery): Promise<InteractionPage>
   summary(addresses: string[], now?: Date): Promise<InteractionSummary[]>
   isOptedOut(memberUserId: string): Promise<boolean>
+  /**
+   * Appended (CRM, coreApi 1.6.0): one aggregate per key — a record's addresses and/or domains — in
+   * the keys' order; each exchange counted once per key. Like `summary`, totals name no one and
+   * `members` are member ids: mask them with `privacyOf(ctx)` before showing names.
+   */
+  summaryOf(keys: InteractionSummaryKey[], now?: Date): Promise<InteractionKeySummary[]>
 }
 
 /** What the host adds to a module's context for this service. */
@@ -209,5 +236,6 @@ export function interactionsOf(ctx: OfficialModuleContext): ModuleInteractions {
     list: (query) => s.list(query),
     summary: (addresses, now) => s.summary(addresses, now),
     isOptedOut: (memberUserId) => s.isOptedOut(memberUserId),
+    summaryOf: (keys, now) => s.summaryOf(keys, now),
   }
 }

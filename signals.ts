@@ -2,18 +2,16 @@ import type { InteractionSummary } from 'eigen-sdk/official'
 
 /**
  * The computed attributes of People and Companies, from the core's interaction ledger
- * (`interactionsOf(ctx).summary`, one call per page of records). No model: arithmetic over
- * observations (who, when, which direction), never a judgment of the person.
+ * (`interactionsOf(ctx).summaryOf`, one call per page of records, one key per record). No model:
+ * arithmetic over observations (who, when, which direction), never a judgment of the person.
  *
- * A record's addresses: a person's email addresses; a company's are the email addresses of the people
- * on its team (Companies.team). Per record the address summaries combine as:
- *  - last interaction: the latest of them; next meeting: the earliest upcoming one (exact);
- *  - interactions in the last 30 / 90 days, inbound / outbound / meetings: **touches**, summed per
- *    address — one exchange counts once per address of the record it reached (a mail to three people
- *    at Acme is three touches with Acme). For a person with one address this is the ledger's own
- *    exchange count;
- *  - who knows them best: per member, touches summed and the latest touch; most touches first, then
- *    the latest; at most three.
+ * A record's key: a person's email addresses; a company's domains (every address at them or a
+ * subdomain) and its team's addresses (People on Companies.team). The ledger aggregates each key with
+ * every exchange counted once (a mail to three people at Acme is one touch with Acme):
+ *  - last interaction (latest), next meeting (earliest upcoming), touches in 30 / 90 days, inbound /
+ *    outbound / meetings;
+ *  - who knows them best: members by touches, then the latest touch; at most three (member ids; their
+ *    names go through privacy mode where they are shown).
  *
  * Connection strength, 0–100 (deterministic; Affinity's recency × frequency × two-way):
  *   recency   r = 0.5 ^ (days since the last interaction / 30)         (half-life 30 days; 0 when never)
@@ -64,44 +62,22 @@ export function strengthOf(s: { lastInteractionAt: Date | null; last90Days: numb
   return { score, band: bandOf(score) }
 }
 
-/** One record's signals from the summaries of its addresses (any order; addresses not in `byAddress` count nothing). */
-export function combine(addresses: readonly string[], byAddress: ReadonlyMap<string, InteractionSummary>, now: Date): RecordSignals {
-  let lastInteractionAt: Date | null = null
-  let nextMeetingAt: Date | null = null
-  let last30Days = 0
-  let last90Days = 0
-  let inbound = 0
-  let outbound = 0
-  let meetings = 0
-  const members = new Map<string, KnowsBest>()
-  for (const address of new Set(addresses)) {
-    const s = byAddress.get(address)
-    if (!s) continue
-    if (s.lastInteractionAt && (!lastInteractionAt || s.lastInteractionAt > lastInteractionAt)) lastInteractionAt = s.lastInteractionAt
-    if (s.nextMeetingAt && (!nextMeetingAt || s.nextMeetingAt < nextMeetingAt)) nextMeetingAt = s.nextMeetingAt
-    last30Days += s.last30Days
-    last90Days += s.last90Days
-    inbound += s.inbound
-    outbound += s.outbound
-    meetings += s.meetings
-    for (const m of s.members) {
-      const held = members.get(m.memberUserId)
-      if (!held) members.set(m.memberUserId, { memberId: m.memberUserId, count: m.count, lastAt: m.lastAt })
-      else members.set(m.memberUserId, { memberId: m.memberUserId, count: held.count + m.count, lastAt: m.lastAt > held.lastAt ? m.lastAt : held.lastAt })
-    }
-  }
-  const knowsBest = [...members.values()]
+/** One record's signals from its key's aggregate (summaryOf: each exchange once per record), or nothing observed. */
+export function signalsFrom(s: Omit<InteractionSummary, 'address'> | null, now: Date): RecordSignals {
+  const sum = s ?? { lastInteractionAt: null, nextMeetingAt: null, last30Days: 0, last90Days: 0, inbound: 0, outbound: 0, internal: 0, meetings: 0, members: [] }
+  const knowsBest = sum.members
+    .map((m): KnowsBest => ({ memberId: m.memberUserId, count: m.count, lastAt: m.lastAt }))
     .sort((a, b) => b.count - a.count || b.lastAt.getTime() - a.lastAt.getTime() || (a.memberId < b.memberId ? -1 : 1))
     .slice(0, KNOWS_BEST_MAX)
   return {
-    lastInteractionAt,
-    nextMeetingAt,
-    last30Days,
-    last90Days,
-    inbound,
-    outbound,
-    meetings,
-    strength: strengthOf({ lastInteractionAt, last90Days, inbound, outbound, meetings }, now),
+    lastInteractionAt: sum.lastInteractionAt,
+    nextMeetingAt: sum.nextMeetingAt,
+    last30Days: sum.last30Days,
+    last90Days: sum.last90Days,
+    inbound: sum.inbound,
+    outbound: sum.outbound,
+    meetings: sum.meetings,
+    strength: strengthOf(sum, now),
     knowsBest,
   }
 }

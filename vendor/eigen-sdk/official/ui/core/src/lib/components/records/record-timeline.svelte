@@ -71,7 +71,7 @@
                 <time class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums" datetime={item.at}>{formatTime(item.at)}</time>
               </div>
               <p class="text-xs text-muted-foreground">
-                {timelineKindLabel(item.kind)}{#if item.by}<span aria-hidden="true"> · </span>{m.records_by({ name: item.by })}{/if}
+                {timelineKindLabel(item.kind)}{#if item.by}<span aria-hidden="true">&nbsp;·&nbsp;</span>{m.records_by({ name: item.by })}{/if}
               </p>
               {#if item.detail}
                 <p class="line-clamp-2 text-sm text-muted-foreground">{item.detail}</p>

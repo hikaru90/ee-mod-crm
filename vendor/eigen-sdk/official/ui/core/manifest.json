@@ -1,6 +1,6 @@
 {
   "$comment": "Written by the core's scripts/sdk-vendor.mjs: the core sources the UI kit reaches, copied with $lib rewritten to relative paths. Never edit; re-vendor.",
-  "commit": "3cc2a010ebf89d4c52f436e6636ec725bc8878fc",
+  "commit": "bf56af759fc6f97a51c46e8041a7571e5a4bfdff",
   "files": [
     {
       "path": "official/ui/core/contracts/official-module.ts",
@@ -220,7 +220,7 @@
     {
       "path": "official/ui/core/src/lib/components/records/record-fields.svelte",
       "source": "src/lib/components/records/record-fields.svelte",
-      "sha256": "e6bef496682cb8b30f391da2e94687f4f841e8dee20501a406ef25ad183d46d6"
+      "sha256": "eb5d3d406e4254fd26c5cfe2c422ce96e972163ecf8912d41f0803fe56c37760"
     },
     {
       "path": "official/ui/core/src/lib/components/records/record-highlights.svelte",
@@ -240,7 +240,7 @@
     {
       "path": "official/ui/core/src/lib/components/records/record-timeline.svelte",
       "source": "src/lib/components/records/record-timeline.svelte",
-      "sha256": "8b65fe77cccf978377c57e8d959a5b9f8ae15b6c05d169ca1e821a9af9fd2c4a"
+      "sha256": "872fa39bba0c07fe71314a1da2a8d29f38604a951b31b8f52435b012a32f60e2"
     },
     {
       "path": "official/ui/core/src/lib/components/records/records-board.svelte",

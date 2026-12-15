@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { toolErrorCode, type ModulePrivacyView, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
+import { normalizeDomain } from 'eigen-sdk/official/hostname'
 import { bindTestHost, memoryInteractions, TestToolError } from 'eigen-sdk/official/test-kernel'
 import { crmManifest } from './manifest'
 import { InMemoryCrmStore } from './memory-store'
@@ -45,7 +46,7 @@ beforeEach(async () => {
   await seedStandard(store, daysAgo(100))
   emitted = []
   plan = true
-  ledger = memoryInteractions()
+  ledger = memoryInteractions({ normalizeDomain })
   brainMerges = []
   const deps: CrmDeps = {
     now: () => NOW,
@@ -66,7 +67,7 @@ beforeEach(async () => {
       groups: async () => [{ id: 'g-sales', name: 'Sales', memberIds: ['ben'] }],
       privacy: async (viewerId) => privacyFor(viewerId),
     },
-    summaries: (addresses, now) => ledger.summary(addresses, now),
+    summaryOf: (keys, now) => ledger.summaryOf(keys, now),
     mergeBrainEntities: async (call, fromId, intoId) => void brainMerges.push([call.principal.id, fromId, intoId]),
   }
   tools = new Map(createCrmTools(async () => deps).map((t) => [t.name, t]))

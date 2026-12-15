@@ -353,6 +353,8 @@ export type HostBrainEntities = {
    * not take this identifier kind, when the entity was merged away, or for a free-mail domain.
    */
   attachIdentifier(moduleId: string, entityId: string, kind: BrainIdentifierKind, value: string, opts: { by: string | null }): Promise<BrainEntityIdentifier>
+  /** Appended (CRM, coreApi 1.6.0): finds the entity the identifiers key, or creates it keyed by them (BrainEntityEnsure). */
+  ensure(moduleId: string, input: BrainEntityEnsure, opts: { by: string | null }): Promise<BrainEnsuredEntity>
 }
 
 /** The brain's entity identifiers as one module sees them. */
@@ -360,6 +362,13 @@ export type ModuleBrainEntities = {
   entityByIdentifier(readerId: string, kind: BrainIdentifierKind, value: string): Promise<BrainEntityRef | null>
   /** `by`: the person on whose word it is attached, or null for the module's own (system) attach. */
   attachIdentifier(entityId: string, kind: BrainIdentifierKind, value: string, opts: { by: string | null }): Promise<BrainEntityIdentifier>
+  /**
+   * Appended (CRM, coreApi 1.6.0): the entity these identifiers key — found, or created keyed by all of
+   * them (the identifiers no entity holds yet are attached as `module:<id>`, `addedBy` = `by`).
+   * Idempotent, also under concurrency. Throws BrainEntityConflictError when the identifiers key two or
+   * more different entities (nothing changes; the brain's dedupe or an admin's merge decides).
+   */
+  ensure(input: BrainEntityEnsure, opts: { by: string | null }): Promise<BrainEnsuredEntity>
 }
 
 /** What the host adds to a module's context for this service. */
@@ -372,5 +381,70 @@ export function brainEntitiesOf(ctx: OfficialModuleContext): ModuleBrainEntities
   return {
     entityByIdentifier: (readerId, kind, value) => s.entityByIdentifier(readerId, kind, value),
     attachIdentifier: (entityId, kind, value, opts) => s.attachIdentifier(ctx.moduleId, entityId, kind, value, opts),
+    ensure: (input, opts) => s.ensure(ctx.moduleId, input, opts),
   }
+}
+
+// ── CRM (appended, coreApi 1.6.0): creating an entity by its identifiers ─────────────────────────
+/** The entity kinds a module may ensure: the ones a CRM record is (a person, a company, a deal). */
+export const BRAIN_ENSURABLE_KINDS = ['person', 'organisation', 'deal'] as const
+export type BrainEnsurableKind = (typeof BRAIN_ENSURABLE_KINDS)[number]
+
+/** At most this many identifiers per ensure (a record's addresses or domains). */
+export const BRAIN_ENSURE_MAX_IDENTIFIERS = 50
+/** A label's and a ref's longest form. */
+export const BRAIN_ENSURE_TEXT_MAX = 200
+
+/**
+ * What `ensure` is asked for.
+ *  - `person`: one or more email addresses (`kind: 'email'`); an address that is a member's sign-in
+ *    address is that member's person entity.
+ *  - `organisation`: one or more domains (`kind: 'domain'`: a domain, host, URL or address → its
+ *    registrable domain; a free-mail domain is refused).
+ *  - `deal`: no identifier keys a deal — `identifiers` is empty and `ref` (the module's own id of it,
+ *    e.g. the CRM record id) keys it as `module:<moduleId>:<ref>`.
+ * `label` names a new entity (and becomes its alias, so a mention by that name finds it); an entity
+ * that exists keeps its own label.
+ */
+export type BrainEntityEnsure = {
+  kind: BrainEnsurableKind
+  identifiers: Array<{ kind: BrainIdentifierKind; value: string }>
+  label: string
+  /** `deal` only (required there, refused elsewhere). */
+  ref?: string
+}
+
+/** The entity `ensure` found or created, with every identifier it holds now. */
+export type BrainEnsuredEntity = {
+  id: string
+  kind: BrainEnsurableKind
+  label: string
+  memberUserId: string | null
+  identifiers: BrainEntityIdentifier[]
+}
+
+/** One identifier of an ensure and the entity holding it. */
+export type BrainEntityConflictHolder = { kind: BrainIdentifierKind; value: string; entityId: string; label: string }
+
+export const BRAIN_ENTITY_CONFLICT_ERROR_NAME = 'BrainEntityConflictError'
+
+/**
+ * `ensure` refused: its identifiers key two or more different entities (`holders`: each held
+ * identifier and its entity). Nothing was changed. The module's bundle and the core each carry this
+ * class, so it is recognised by name ({@link isBrainEntityConflict}), never by `instanceof`.
+ */
+export class BrainEntityConflictError extends Error {
+  readonly code = 'identifier_conflict' as const
+  constructor(readonly holders: BrainEntityConflictHolder[]) {
+    const ids = [...new Set(holders.map((h) => h.entityId))]
+    super(
+      `These identifiers key ${ids.length} different brain entities: ${holders.map((h) => `${h.value} → "${h.label}" (${h.entityId})`).join('; ')}. If they are one, merge them (brain.entity_merge).`,
+    )
+    this.name = BRAIN_ENTITY_CONFLICT_ERROR_NAME
+  }
+}
+
+/** An ensure conflict from either copy of the class (the module's bundle or the core's). */
+export function isBrainEntityConflict(err: unknown): err is BrainEntityConflictError {
+  return err instanceof Error && err.name === BRAIN_ENTITY_CONFLICT_ERROR_NAME && Array.isArray((err as { holders?: unknown }).holders)
 }

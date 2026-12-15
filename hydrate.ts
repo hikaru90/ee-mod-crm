@@ -1,5 +1,5 @@
-import type { InteractionSummary, ModulePrivacyView } from 'eigen-sdk/official'
-import { combine, type RecordSignals } from './signals'
+import { INTERACTION_SUMMARY_MAX_KEYS, type InteractionKeySummary, type InteractionSummaryKey, type ModulePrivacyView } from 'eigen-sdk/official'
+import { signalsFrom, type RecordSignals } from './signals'
 import { IDENTITY_SLUGS, NAME_SLUG } from './standard'
 import {
   LEDGER_OBJECTS,
@@ -77,8 +77,8 @@ export type HydrateIo = {
   store: CrmStore
   names: Names
   now: Date
-  /** The ledger's summaries (interactionsOf(ctx).summary). */
-  summaries: (addresses: string[], now: Date) => Promise<InteractionSummary[]>
+  /** The ledger's aggregate per key (interactionsOf(ctx).summaryOf): one key per record. */
+  summaryOf: (keys: InteractionSummaryKey[], now: Date) => Promise<InteractionKeySummary[]>
 }
 
 const LEDGER_SLUGS = new Set<string>(SYSTEM_ATTRIBUTES.filter((a) => a.ledger).map((a) => a.slug))
@@ -139,16 +139,24 @@ function valuesOf(attrs: readonly Attribute[], values: readonly StoredValue[], r
   return out
 }
 
-/** The ledger signals of People and Companies records, from one summary call. */
+/**
+ * The ledger signals of People and Companies records: one summaryOf key per record (a person's
+ * addresses; a company's domains and its team's addresses), each exchange counted once per record.
+ * A record with neither has nothing observed.
+ */
 export async function signalsOf(io: HydrateIo, object: CrmObject, records: readonly CrmRecord[], recordValues: readonly StoredValue[], attrs: readonly Attribute[]): Promise<Map<string, RecordSignals>> {
   const out = new Map<string, RecordSignals>()
   if (!LEDGER_OBJECTS.has(object.slug) || records.length === 0) return out
-  const addressesOf = new Map<string, string[]>()
+  const keys: InteractionSummaryKey[] = []
+  const textsOf = (recordId: string, a: Attribute | undefined) => (a ? recordValues.filter((v) => v.recordId === recordId && v.attributeId === a.id).map((v) => v.data.text!) : [])
   if (object.slug === 'people') {
     const email = attrs.find((a) => a.slug === IDENTITY_SLUGS.people)
-    for (const r of records) addressesOf.set(r.id, email ? recordValues.filter((v) => v.recordId === r.id && v.attributeId === email.id).map((v) => v.data.text!) : [])
+    for (const r of records) {
+      const addresses = textsOf(r.id, email)
+      if (addresses.length) keys.push({ key: r.id, addresses })
+    }
   } else {
-    // A company's addresses: its team's (People records) email addresses.
+    const domain = attrs.find((a) => a.slug === IDENTITY_SLUGS.companies)
     const team = attrs.find((a) => a.slug === 'team' && a.type === 'relation')
     const people = await io.store.object('people')
     const peopleEmail = people ? (await io.store.attributes({ objectId: people.id }, true)).find((a) => a.slug === IDENTITY_SLUGS.people) : undefined
@@ -156,13 +164,14 @@ export async function signalsOf(io: HydrateIo, object: CrmObject, records: reado
     const theirs = peopleEmail && memberIds.length ? (await io.store.currentValues({ recordIds: memberIds })).filter((v) => v.attributeId === peopleEmail.id) : []
     for (const r of records) {
       const mine = team ? recordValues.filter((v) => v.recordId === r.id && v.attributeId === team.id).map((v) => v.data.refRecordId!) : []
-      addressesOf.set(r.id, theirs.filter((v) => mine.includes(v.recordId!)).map((v) => v.data.text!))
+      const addresses = [...new Set(theirs.filter((v) => mine.includes(v.recordId!)).map((v) => v.data.text!))]
+      const domains = textsOf(r.id, domain)
+      if (addresses.length || domains.length) keys.push({ key: r.id, ...(addresses.length ? { addresses } : {}), ...(domains.length ? { domains } : {}) })
     }
   }
-  const all = [...new Set([...addressesOf.values()].flat())]
-  const summaries = all.length ? await io.summaries(all, io.now) : []
-  const byAddress = new Map(summaries.map((s) => [s.address, s]))
-  for (const r of records) out.set(r.id, combine(addressesOf.get(r.id) ?? [], byAddress, io.now))
+  const byKey = new Map<string, InteractionKeySummary>()
+  for (let i = 0; i < keys.length; i += INTERACTION_SUMMARY_MAX_KEYS) for (const s of await io.summaryOf(keys.slice(i, i + INTERACTION_SUMMARY_MAX_KEYS), io.now)) byKey.set(s.key, s)
+  for (const r of records) out.set(r.id, signalsFrom(byKey.get(r.id) ?? null, io.now))
   return out
 }
 

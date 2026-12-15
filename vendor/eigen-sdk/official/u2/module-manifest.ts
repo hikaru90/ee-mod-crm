@@ -36,6 +36,7 @@ export const CORE_MODULE_IDS = [
   'contribute',
   'contribute-hub',
   'coworkers',
+  'crm',
   'demo',
   'domains',
   'drive',

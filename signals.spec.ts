@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { InteractionSummary } from 'eigen-sdk/official'
-import { bandOf, combine, strengthOf } from './signals'
+import { bandOf, signalsFrom, strengthOf } from './signals'
 
 const NOW = new Date('2026-12-15T12:00:00.000Z')
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000)
@@ -47,24 +47,32 @@ describe('connection strength (recency × frequency × two-way)', () => {
   })
 })
 
-describe('combine: one record from its addresses’ summaries', () => {
-  it('latest last, earliest next, touches summed, members merged and ranked (most, then latest), three at most', () => {
-    const byAddress = new Map([
-      ['a@acme.com', summary('a@acme.com', { lastInteractionAt: daysAgo(5), nextMeetingAt: daysAgo(-3), last30Days: 2, last90Days: 4, inbound: 2, members: [{ memberUserId: 'anna', count: 3, lastAt: daysAgo(5) }, { memberUserId: 'ben', count: 1, lastAt: daysAgo(40) }] })],
-      ['b@acme.com', summary('b@acme.com', { lastInteractionAt: daysAgo(1), nextMeetingAt: daysAgo(-1), last30Days: 1, last90Days: 1, outbound: 1, members: [{ memberUserId: 'ben', count: 2, lastAt: daysAgo(1) }, { memberUserId: 'cara', count: 1, lastAt: daysAgo(2) }, { memberUserId: 'dan', count: 1, lastAt: daysAgo(3) }] })],
-    ])
-    const s = combine(['a@acme.com', 'b@acme.com', 'b@acme.com', 'nobody@x.de'], byAddress, NOW)
+describe('signalsFrom: one record from its key’s aggregate', () => {
+  it('takes the aggregate as it is and ranks who knows them best: most touches, then the latest; three at most', () => {
+    const { address: _a, ...agg } = summary('-', {
+      lastInteractionAt: daysAgo(1),
+      nextMeetingAt: daysAgo(-1),
+      last30Days: 3,
+      last90Days: 5,
+      inbound: 2,
+      outbound: 1,
+      members: [
+        { memberUserId: 'anna', count: 3, lastAt: daysAgo(5) },
+        { memberUserId: 'ben', count: 3, lastAt: daysAgo(1) },
+        { memberUserId: 'dan', count: 1, lastAt: daysAgo(3) },
+        { memberUserId: 'cara', count: 1, lastAt: daysAgo(2) },
+      ],
+    })
+    const s = signalsFrom(agg, NOW)
     expect(s.lastInteractionAt).toEqual(daysAgo(1))
     expect(s.nextMeetingAt).toEqual(daysAgo(-1))
     expect([s.last30Days, s.last90Days, s.inbound, s.outbound, s.meetings]).toEqual([3, 5, 2, 1, 0])
     // anna and ben both 3: ben's latest touch is the more recent; then cara (2 days) before dan (3 days)
     expect(s.knowsBest.map((k) => [k.memberId, k.count])).toEqual([['ben', 3], ['anna', 3], ['cara', 1]])
-    expect(s.knowsBest[0]!.lastAt).toEqual(daysAgo(1))
     expect(s.strength.band).not.toBe('none')
   })
 
-  it('no addresses → nothing observed', () => {
-    const s = combine([], new Map(), NOW)
-    expect(s).toMatchObject({ lastInteractionAt: null, nextMeetingAt: null, last30Days: 0, knowsBest: [], strength: { score: 0, band: 'none' } })
+  it('no aggregate → nothing observed', () => {
+    expect(signalsFrom(null, NOW)).toMatchObject({ lastInteractionAt: null, nextMeetingAt: null, last30Days: 0, knowsBest: [], strength: { score: 0, band: 'none' } })
   })
 })

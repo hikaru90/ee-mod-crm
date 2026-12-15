@@ -1,4 +1,5 @@
 import type { ModulePrivacyView, ToolContext, ToolDescriptor } from 'eigen-sdk/official'
+import { normalizeDomain } from 'eigen-sdk/official/hostname'
 import { bindTestHost, memoryInteractions, TestToolError } from 'eigen-sdk/official/test-kernel'
 import { InMemoryCrmStore } from '../memory-store'
 import { seedStandard } from '../seed'
@@ -18,7 +19,7 @@ const privacy: ModulePrivacyView = {
   on: false,
   isHidden: () => false,
   presentPeople: (list) => list.map((p) => ({ ...p, email: null })),
-  visiblePeople: (list) => list,
+  visiblePeople: (list) => [...list],
   displayName: (p) => p.name ?? '',
   maskNames: (names) => new Map(names),
   imageOf: (_id, image) => image,
@@ -37,7 +38,7 @@ export async function testCrm(): Promise<TestCrm> {
   bindTestHost()
   const store = new InMemoryCrmStore()
   await seedStandard(store, daysAgo(100))
-  const ledger = memoryInteractions()
+  const ledger = memoryInteractions({ normalizeDomain })
   let plan = true
   const deps: CrmDeps = {
     now: () => NOW,
@@ -57,7 +58,7 @@ export async function testCrm(): Promise<TestCrm> {
       groups: async () => [],
       privacy: async () => privacy,
     },
-    summaries: (addresses, now) => ledger.summary(addresses, now),
+    summaryOf: (keys, now) => ledger.summaryOf(keys, now),
     mergeBrainEntities: async () => {},
   }
   const tools = new Map(createCrmTools(async () => deps).map((t) => [t.name, t]))

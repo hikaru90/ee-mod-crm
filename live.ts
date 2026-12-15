@@ -21,7 +21,7 @@ import type { CrmStore } from './types'
  *  - events: `ctx.events.emit` (types declared in published/shell.ts);
  *  - plan: `planOf(ctx)`, feature `crm`;
  *  - people: `directoryOf(ctx)` (members, former members, groups) and `privacyOf(ctx)` for names;
- *  - the interaction ledger: `interactionsOf(ctx).summary`;
+ *  - the interaction ledger: `interactionsOf(ctx).summaryOf` (one key per record);
  *  - the brain: `brainEntitiesOf(ctx)` (anchoring, anchor.ts) and `brain.entity_merge` through the
  *    registry as the person merging (record merge).
  */
@@ -63,7 +63,7 @@ export async function crmDeps(): Promise<CrmDeps> {
       groups: () => directoryOf(ctx).groups(),
       privacy: (viewerId) => privacyOf(ctx).forViewer(viewerId),
     },
-    summaries: (addresses, now) => interactionsOf(ctx).summary(addresses, now),
+    summaryOf: (keys, now) => interactionsOf(ctx).summaryOf(keys, now),
     mergeBrainEntities: async (call, fromId, intoId) => {
       await ctx.registry.execute('brain.entity_merge', { fromId, intoId }, { principal: call.principal, requestId: call.requestId })
     },
@@ -86,6 +86,7 @@ export async function anchorTick(): Promise<AnchorRun> {
     },
     entityByIdentifier: (readerId, kind, value) => brain.entityByIdentifier(readerId, kind, value),
     attachIdentifier: (entityId, kind, value) => brain.attachIdentifier(entityId, kind, value, { by: null }),
+    ensure: (input) => brain.ensure(input, { by: null }),
   })
 }
 

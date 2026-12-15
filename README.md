@@ -68,9 +68,12 @@ attribute. Unchanged values stay as they are (their history and author too).
   domain, created by the system when missing (Attio does the same).
 - **Brain anchoring** (`anchor.ts`, the module's tick, 50 records a run): a record is the brain entity
   one of its identifiers keys (`brainEntitiesOf(ctx).entityByIdentifier`, read as the company owner);
-  its other identifiers no entity holds are attached to that entity. Two identifiers keying two
-  entities is recorded as a conflict on the record (the brain's dedupe decides). Records are checked
-  when new or when their identifiers change, and again after a day.
+  its other identifiers no entity holds are attached to that entity. When no entity holds any of them,
+  the brain makes one (`brainEntitiesOf(ctx).ensure`, named by the record, keyed by its identifiers); a
+  deal (no identifier) is ensured keyed by its record id (`ref`). Identifiers keying two entities
+  (found, or ensure's `BrainEntityConflictError`) are recorded as a conflict on the record (the brain's
+  dedupe or an admin's merge decides). Records are checked when new or when their identifiers change,
+  and again after a day.
 - **Merge**: several-value attributes are combined, empty one-value attributes take the other's value,
   entries (the kept record's win per list), notes and relations move, the other record is deleted.
   When the two are anchored to different brain entities, an admin merges them and the entities merge
@@ -104,12 +107,12 @@ id. `limit` 1–500, `offset`, `total`. Both stores pass one contract spec (`sto
 
 ### Computed attributes (`signals.ts`, no model)
 
-From the core's interaction ledger, one `interactionsOf(ctx).summary(addresses)` call per page. A
-person's addresses are their email addresses; a company's are its team's (People on `team`).
+From the core's interaction ledger, one `interactionsOf(ctx).summaryOf(keys)` call per page, one key
+per record: a person's email addresses; a company's domains (every address at them or a subdomain)
+and its team's addresses (People on `team`). Each exchange counts once per record.
 
 - `last_interaction` (latest), `next_meeting` (earliest upcoming), `interactions_30d`, `interactions_90d`
-  — touches: one per exchange per address of the record (the ledger's exchange count for a one-address
-  person; a mail to three people at Acme is three touches with Acme);
+  — touches: one per exchange with the record (a mail to three people at Acme is one touch with Acme);
 - `strength`, 0–100 with a band: recency r = 0.5^(days since last / 30), frequency f = min(1, ln(1 +
   touches in 90 days) / ln 31), two-way w = 1 with a meeting or touches both inbound and outbound, else
   0.5; strength = round(100 × (0.5 r + 0.5 f) × w); bands none 0, weak < 25, good < 50, strong < 75,
@@ -140,24 +143,18 @@ to them; there is no automation engine here.
 
 ### Gaps (what the core would add)
 
-1. **Creating a brain entity.** `brainEntitiesOf(ctx)` finds and attaches; it cannot create. A record
-   whose addresses no entity holds stays unanchored until the brain meets them (mail with a display
-   name creates one through the intake). Core: `brainEntitiesOf(ctx).ensure(kind, identifier, label)`.
-2. **The ledger by domain and by address set.** `summary` is per address: a company's touches are its
-   team's addresses only (not every address at its domain), and an exchange reaching two addresses of
-   one record counts twice. Core: `summaryOf(addressSets | domains)` that counts each exchange once
-   per set.
-3. **Filtering and sorting by computed attributes.** The ledger lives in the core's tables and cannot
+Closed in coreApi 1.6.0: creating a brain entity (`ensure`), the ledger by domain and address set
+counting each exchange once (`summaryOf`), and the four events in the core's catalog (the byte copy of
+`published/shell.ts`).
+
+1. **Filtering and sorting by computed attributes.** The ledger lives in the core's tables and cannot
    be joined with `mod_crm`; strength or last interaction can be shown, not filtered or sorted. Core: a
    per-address aggregate the module may read in SQL, or interaction events the module could keep its
    own rollup from.
-4. **The events in the core's catalog.** `published/shell.ts` declares the four events; the core needs
-   its byte copy at `contracts/sdk/official/published/crm/shell.ts` (as every module's) before the emits
-   are accepted.
-5. **The icon.** `published/shell.ts` names lucide `handshake`, which the core adds to `SHELL_ICONS`
+2. **The icon.** `published/shell.ts` names lucide `handshake`, which the core adds to `SHELL_ICONS`
    and `src/lib/shell/module-icon.ts` with the byte copy (every other icon is another module's).
-6. **The page actions in the core's ui-parity map** (`src/lib/kernel/ui-parity.ts`): listed under Pages.
-7. **The records kit:** several-value email, phone, url and domain attributes are shown and edited as
+3. **The page actions in the core's ui-parity map** (`src/lib/kernel/ui-parity.ts`): listed under Pages.
+4. **The records kit:** several-value email, phone, url and domain attributes are shown and edited as
    one comma-separated text (the kit's email/phone/url hold one value); a value change has no timeline
    kind (the record page lists them under "Changes" beside the timeline).
 

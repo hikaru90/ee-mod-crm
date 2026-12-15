@@ -698,13 +698,17 @@ function testCauseChain(err: Error): string {
 
 // ── CRM groundwork (appended): an in-memory interaction ledger ────────────────────────────────────
 import {
+  INTERACTION_SUMMARY_MAX_KEYS,
+  INTERACTION_SUMMARY_MAX_TERMS,
   parseInteractionReport,
   normalizeInteractionAddress,
   type HostInteractions,
   type Interaction,
+  type InteractionKeySummary,
   type InteractionsBackfill,
   type InteractionSummary,
 } from './interactions'
+import { domainToUnicode } from 'node:url'
 
 /**
  * An in-memory interaction ledger (the semantics of $lib/server/interactions): reports are validated
@@ -712,7 +716,10 @@ import {
  * `summary` counts exchanges as the core does. `optOut(userId)` stands in for the member's switch;
  * `recorded` holds the ids a live ledger would have emitted `interactions.recorded` for (none for a backfill's).
  */
-export function memoryInteractions(): HostInteractions & {
+export function memoryInteractions(options: {
+  /** The SDK's `normalizeDomain` (`eigen-sdk/official/hostname`, needs `tldts`): needed only to ask `summaryOf` by domain. */
+  normalizeDomain?: (value: string) => string
+} = {}): HostInteractions & {
   rows: Map<string, Interaction>
   optedOut: Set<string>
   recorded: string[]
@@ -781,34 +788,72 @@ export function memoryInteractions(): HostInteractions & {
       return { items, next: start + limit < all.length ? (items.at(-1)?.id ?? null) : null }
     },
     async summary(addresses, now = new Date()) {
-      const day = 86_400_000
-      return [...addressesOf(addresses)].map((address): InteractionSummary => {
-        const mine = [...rows.values()].filter((i) => i.participants.some((p) => p.address === address))
-        const past = mine.filter((i) => i.occurredAt <= now)
-        const exchange = (i: Interaction) => (i.exchangeId === null ? i.id : `${i.sourceKind}:${i.exchangeId}`)
-        const distinct = (list: Interaction[]) => new Set(list.map(exchange)).size
-        const future = mine.filter((i) => i.occurredAt > now && i.sourceKind === 'meeting').sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())
-        const byMember = new Map<string, Interaction[]>()
-        for (const i of past) if (i.memberUserId) byMember.set(i.memberUserId, [...(byMember.get(i.memberUserId) ?? []), i])
-        return {
-          address,
-          lastInteractionAt: past.sort(newestFirst)[0]?.occurredAt ?? null,
-          nextMeetingAt: future[0]?.occurredAt ?? null,
-          last30Days: distinct(past.filter((i) => i.occurredAt.getTime() > now.getTime() - 30 * day)),
-          last90Days: distinct(past.filter((i) => i.occurredAt.getTime() > now.getTime() - 90 * day)),
-          inbound: distinct(past.filter((i) => i.direction === 'inbound')),
-          outbound: distinct(past.filter((i) => i.direction === 'outbound')),
-          internal: distinct(past.filter((i) => i.direction === 'internal')),
-          meetings: distinct(past.filter((i) => i.direction === 'meeting')),
-          members: [...byMember]
-            .map(([memberUserId, list]) => ({ memberUserId, count: distinct(list), lastAt: list.sort(newestFirst)[0]!.occurredAt }))
-            .sort((a, b) => b.count - a.count || b.lastAt.getTime() - a.lastAt.getTime() || a.memberUserId.localeCompare(b.memberUserId)),
+      return [...addressesOf(addresses)].map((address): InteractionSummary => ({
+        address,
+        ...aggregate([...rows.values()].filter((i) => i.participants.some((p) => p.address === address)), now),
+      }))
+    },
+    async summaryOf(keys, now = new Date()) {
+      if (keys.length === 0) throw new Error('Name at least one key.')
+      if (keys.length > INTERACTION_SUMMARY_MAX_KEYS) throw new Error(`At most ${INTERACTION_SUMMARY_MAX_KEYS} keys at once.`)
+      const seen = new Set<string>()
+      let terms = 0
+      const checked = keys.map((k) => {
+        if (k.key.length === 0 || k.key.length > 200) throw new Error('Every key is 1–200 characters.')
+        if (seen.has(k.key)) throw new Error(`The key "${k.key}" is asked twice.`)
+        seen.add(k.key)
+        const addresses = new Set<string>()
+        for (const a of k.addresses ?? []) {
+          const n = normalizeInteractionAddress(a)
+          if (n === null) throw new Error(`"${a}" is not an email address.`)
+          addresses.add(n)
         }
+        const domains = new Set<string>()
+        for (const d of k.domains ?? []) {
+          if (!options.normalizeDomain) throw new Error('memoryInteractions: pass { normalizeDomain } (eigen-sdk/official/hostname) to ask summaryOf by domain')
+          const n = options.normalizeDomain(d)
+          if (isFreeMailDomain(n)) throw new Error(`${n} is a free-mail domain: it never identifies an organisation.`)
+          domains.add(n)
+        }
+        if (addresses.size + domains.size === 0) throw new Error(`The key "${k.key}" names no address and no domain.`)
+        terms += addresses.size + domains.size
+        if (terms > INTERACTION_SUMMARY_MAX_TERMS) throw new Error(`At most ${INTERACTION_SUMMARY_MAX_TERMS} addresses and domains at once.`)
+        return { key: k.key, addresses, domains: [...domains].flatMap((d) => [d, domainToUnicode(d)].filter((h) => h.length > 0)) }
       })
+      const hostOf = (address: string) => address.slice(address.lastIndexOf('@') + 1)
+      const matches = (c: (typeof checked)[number], address: string) =>
+        c.addresses.has(address) || c.domains.some((d) => hostOf(address) === d || hostOf(address).endsWith(`.${d}`))
+      return checked.map((c): InteractionKeySummary => ({
+        key: c.key,
+        ...aggregate([...rows.values()].filter((i) => i.participants.some((p) => matches(c, p.address))), now),
+      }))
     },
     async isOptedOut(userId) {
       return optedOut.has(userId)
     },
+  }
+  /** The summary columns of these interactions at `now` (exchanges counted once; members once per member). */
+  function aggregate(mine: Interaction[], now: Date): Omit<InteractionSummary, 'address'> {
+    const day = 86_400_000
+    const past = mine.filter((i) => i.occurredAt <= now)
+    const exchange = (i: Interaction) => (i.exchangeId === null ? i.id : `${i.sourceKind}:${i.exchangeId}`)
+    const distinct = (list: Interaction[]) => new Set(list.map(exchange)).size
+    const future = mine.filter((i) => i.occurredAt > now && i.sourceKind === 'meeting').sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())
+    const byMember = new Map<string, Interaction[]>()
+    for (const i of past) if (i.memberUserId) byMember.set(i.memberUserId, [...(byMember.get(i.memberUserId) ?? []), i])
+    return {
+      lastInteractionAt: past.sort(newestFirst)[0]?.occurredAt ?? null,
+      nextMeetingAt: future[0]?.occurredAt ?? null,
+      last30Days: distinct(past.filter((i) => i.occurredAt.getTime() > now.getTime() - 30 * day)),
+      last90Days: distinct(past.filter((i) => i.occurredAt.getTime() > now.getTime() - 90 * day)),
+      inbound: distinct(past.filter((i) => i.direction === 'inbound')),
+      outbound: distinct(past.filter((i) => i.direction === 'outbound')),
+      internal: distinct(past.filter((i) => i.direction === 'internal')),
+      meetings: distinct(past.filter((i) => i.direction === 'meeting')),
+      members: [...byMember]
+        .map(([memberUserId, list]) => ({ memberUserId, count: distinct(list), lastAt: list.sort(newestFirst)[0]!.occurredAt }))
+        .sort((a, b) => b.count - a.count || b.lastAt.getTime() - a.lastAt.getTime() || a.memberUserId.localeCompare(b.memberUserId)),
+    }
   }
 }
 
@@ -835,4 +880,153 @@ export async function deliverTestEvent<Ctx extends OfficialModuleContext>(
     payload: event.payload,
   }
   await handler(delivered, ctx, { principal: moduleServicePrincipal(ctx.moduleId), requestId: `event:${delivered.id}:1` })
+}
+
+// ── CRM (appended, coreApi 1.6.0): an in-memory company brain's entity identifiers ───────────────
+import {
+  BRAIN_ENSURABLE_KINDS,
+  BRAIN_ENSURE_MAX_IDENTIFIERS,
+  BRAIN_ENSURE_TEXT_MAX,
+  BRAIN_IDENTIFIER_ENTITY_KIND,
+  BrainEntityConflictError,
+  isBrainIdentifierKind,
+  isFreeMailDomain,
+  normalizeEmailAddress,
+  type BrainEnsuredEntity,
+  type BrainEntityIdentifier,
+  type BrainEntityRef,
+  type BrainIdentifierKind,
+  type HostBrainEntities,
+} from './brain-intake'
+
+/** One entity of memoryBrainEntities. */
+export type MemoryBrainEntity = { id: string; kind: string; label: string; memberUserId: string | null; canonicalKey: string; mentions: number }
+
+/**
+ * An in-memory `ctx.brainEntities` (the semantics of $lib/server/brain/graph/identifiers.ts and
+ * ensure.ts): one identifier keys one entity; an address keys a person, a domain an organisation; a
+ * free-mail domain is refused; `ensure` finds by identifier (a member's address: the member's entity),
+ * else by its structural key, else creates — and refuses identifiers that key two entities with
+ * BrainEntityConflictError. `normalizeDomain` is the SDK's (`eigen-sdk/official/hostname`, which needs
+ * `tldts`; the test kernel does not import it). `add` seeds an entity as the brain's intake would have.
+ */
+export function memoryBrainEntities(options: {
+  normalizeDomain: (value: string) => string
+  /** Human members (their sign-in address keys their person entity). */
+  members?: ReadonlyArray<{ userId: string; name: string; email: string }>
+}): HostBrainEntities & {
+  entities: Map<string, MemoryBrainEntity>
+  /** `<kind>:<value>` → the identifier (with its entity id). */
+  identifiers: Map<string, BrainEntityIdentifier & { entityId: string }>
+  add(entity: { kind: string; label: string; memberUserId?: string | null; identifiers?: Array<{ kind: BrainIdentifierKind; value: string }> }): MemoryBrainEntity
+} {
+  const entities = new Map<string, MemoryBrainEntity>()
+  const identifiers = new Map<string, BrainEntityIdentifier & { entityId: string }>()
+  let seq = 0
+  const lookup = (kind: BrainIdentifierKind, value: string) => (kind === 'email' ? normalizeEmailAddress(value) : options.normalizeDomain(value))
+  const stored = (kind: BrainIdentifierKind, value: string) => {
+    const v = lookup(kind, value)
+    if (kind === 'domain' && isFreeMailDomain(v)) throw new Error(`${v} is a free-mail domain: it never identifies an organisation.`)
+    return v
+  }
+  const idsOf = (entityId: string): BrainEntityIdentifier[] =>
+    [...identifiers.values()]
+      .filter((i) => i.entityId === entityId)
+      .sort((a, b) => a.kind.localeCompare(b.kind) || a.value.localeCompare(b.value))
+      .map(({ entityId: _e, ...i }) => i)
+  const holder = (kind: BrainIdentifierKind, value: string) => {
+    const held = identifiers.get(`${kind}:${value}`)
+    return held ? entities.get(held.entityId)! : null
+  }
+  const keep = (entityId: string, kind: BrainIdentifierKind, value: string, source: string, addedBy: string | null) => {
+    const row = { entityId, kind, value, source, addedBy, createdAt: new Date().toISOString() }
+    identifiers.set(`${kind}:${value}`, row)
+    return row
+  }
+  const create = (e: { kind: string; label: string; memberUserId: string | null; canonicalKey: string }) => {
+    const entity: MemoryBrainEntity = { id: `entity-${String(++seq).padStart(6, '0')}`, mentions: 0, ...e }
+    entities.set(entity.id, entity)
+    return entity
+  }
+  const ref = (e: MemoryBrainEntity): BrainEntityRef => ({ id: e.id, kind: e.kind, label: e.label, memberUserId: e.memberUserId, mentions: e.mentions, identifiers: idsOf(e.id) })
+  const memberEntity = (m: { userId: string; name: string; email: string }) => {
+    const found = [...entities.values()].find((e) => e.memberUserId === m.userId)
+    if (found) return found
+    const entity = create({ kind: 'person', label: /[\p{L}\p{N}]/u.test(m.name) ? m.name : m.email, memberUserId: m.userId, canonicalKey: `member:${m.userId}` })
+    const address = normalizeEmailAddress(m.email)
+    if (!identifiers.has(`email:${address}`)) keep(entity.id, 'email', address, 'member', null)
+    return entity
+  }
+  return {
+    entities,
+    identifiers,
+    add(e) {
+      const entity = create({ kind: e.kind, label: e.label, memberUserId: e.memberUserId ?? null, canonicalKey: `seed:${seq + 1}` })
+      for (const id of e.identifiers ?? []) {
+        const value = stored(id.kind, id.value)
+        if (identifiers.has(`${id.kind}:${value}`)) throw new Error(`memoryBrainEntities.add: the ${id.kind} ${value} keys another entity already`)
+        keep(entity.id, id.kind, value, 'intake', null)
+      }
+      return entity
+    },
+    async entityByIdentifier(_readerId, kind, value) {
+      const e = holder(kind, lookup(kind, value))
+      return e ? ref(e) : null
+    },
+    async attachIdentifier(moduleId, entityId, kind, value, opts) {
+      const v = stored(kind, value)
+      const entity = entities.get(entityId)
+      if (!entity) throw new Error(`No company-brain entity ${entityId}`)
+      const takes = BRAIN_IDENTIFIER_ENTITY_KIND[kind]
+      if (entity.kind !== takes) throw new Error(`A ${kind} keys a ${takes}, and "${entity.label}" is a ${entity.kind}.`)
+      const held = identifiers.get(`${kind}:${v}`)
+      if (held && held.entityId !== entityId) {
+        const err = new Error(`The ${kind} ${v} already belongs to "${entities.get(held.entityId)?.label}" (${held.entityId}).`)
+        err.name = 'IdentifierTakenError'
+        throw err
+      }
+      const { entityId: _e, ...row } = held ?? keep(entityId, kind, v, `module:${moduleId}`, opts.by)
+      return row
+    },
+    async ensure(moduleId, input, opts): Promise<BrainEnsuredEntity> {
+      if (!(BRAIN_ENSURABLE_KINDS as readonly string[]).includes(input.kind)) throw new Error(`A module ensures a ${BRAIN_ENSURABLE_KINDS.join(', ')}; not "${String(input.kind)}".`)
+      const label = input.label.trim()
+      if (label.length === 0 || label.length > BRAIN_ENSURE_TEXT_MAX || !/[\p{L}\p{N}]/u.test(label)) throw new Error(`An entity's label is 1–${BRAIN_ENSURE_TEXT_MAX} characters with a letter or digit.`)
+      let canonicalKey: string
+      const wanted = new Map<string, { kind: BrainIdentifierKind; value: string }>()
+      if (input.kind === 'deal') {
+        if (input.identifiers.length > 0) throw new Error('No identifier keys a deal: give its `ref` (your own id of it) and no identifiers.')
+        const r = (input.ref ?? '').trim()
+        if (r.length === 0 || r.length > BRAIN_ENSURE_TEXT_MAX) throw new Error(`A deal needs its \`ref\` (1–${BRAIN_ENSURE_TEXT_MAX} characters): your own id of it.`)
+        canonicalKey = `module:${moduleId}:${r}`
+      } else {
+        if (input.ref !== undefined) throw new Error(`A ${input.kind} is keyed by its identifiers; \`ref\` is for a deal only.`)
+        if (input.identifiers.length === 0 || input.identifiers.length > BRAIN_ENSURE_MAX_IDENTIFIERS) throw new Error(`A ${input.kind} needs 1–${BRAIN_ENSURE_MAX_IDENTIFIERS} identifiers.`)
+        for (const id of input.identifiers) {
+          if (!isBrainIdentifierKind(id.kind)) throw new Error(`An identifier is a domain or an email; not ${JSON.stringify(id.kind)}.`)
+          if (BRAIN_IDENTIFIER_ENTITY_KIND[id.kind] !== input.kind) throw new Error(`A ${id.kind} keys the ${BRAIN_IDENTIFIER_ENTITY_KIND[id.kind]} kind, not ${input.kind}.`)
+          const value = stored(id.kind, id.value)
+          wanted.set(`${id.kind}:${value}`, { kind: id.kind, value })
+        }
+        const first = [...wanted.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.value.localeCompare(b.value))[0]!
+        canonicalKey = `${first.kind}:${first.value}`
+      }
+      if (input.kind === 'person')
+        for (const id of wanted.values()) {
+          const member = options.members?.find((m) => normalizeEmailAddress(m.email) === id.value)
+          if (member) memberEntity(member)
+        }
+      const holders = [...wanted.values()].flatMap((id) => {
+        const e = holder(id.kind, id.value)
+        return e ? [{ kind: id.kind, value: id.value, entityId: e.id, label: e.label }] : []
+      })
+      if (new Set(holders.map((h) => h.entityId)).size > 1) throw new BrainEntityConflictError(holders)
+      const entity =
+        (holders[0] ? entities.get(holders[0].entityId)! : null) ??
+        [...entities.values()].find((e) => e.kind === input.kind && e.canonicalKey === canonicalKey) ??
+        create({ kind: input.kind, label, memberUserId: null, canonicalKey })
+      for (const id of wanted.values()) if (!identifiers.has(`${id.kind}:${id.value}`)) keep(entity.id, id.kind, id.value, `module:${moduleId}`, opts.by)
+      return { id: entity.id, kind: input.kind, label: entity.label, memberUserId: entity.memberUserId, identifiers: idsOf(entity.id) }
+    },
+  }
 }

@@ -4927,7 +4927,12 @@ export type CoreApiTools = {
   }
   "interactions.summary": {
     input: {
-      "addresses": Array<string>
+      "addresses"?: Array<string>
+      "keys"?: Array<{
+        "addresses"?: Array<string>
+        "domains"?: Array<string>
+        "key": string
+      }>
     }
     output: unknown
   }

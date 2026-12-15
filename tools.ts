@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { organisationDomainOf } from 'eigen-sdk/official/hostname'
-import { addressHost, toolRefusal, type InteractionSummary, type ModulePrivacyView, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
+import { addressHost, toolRefusal, type InteractionKeySummary, type InteractionSummaryKey, type ModulePrivacyView, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
 import { columnCount, parseCsv, toCsv, CSV_SEPARATORS } from './csv'
 import { displayNames, hydrate, namesFrom, type EntryWire, type Names, type RecordWire, type ValueWire } from './hydrate'
 import { compileFilter, compileQuery, compileSorts, opsFor, QueryError, sortable, QUERY_LIMIT_MAX, type QueryScope } from './query'
@@ -77,8 +77,8 @@ export type CrmDeps = {
   /** planOf(ctx).assertIncluded('crm'): throws the plan's `plan_limit` refusal. */
   assertPlan: () => Promise<void>
   people: CrmPeople
-  /** The ledger's per-address summaries (interactionsOf(ctx).summary). */
-  summaries: (addresses: string[], now: Date) => Promise<InteractionSummary[]>
+  /** The ledger's aggregate per key (interactionsOf(ctx).summaryOf): one key per record. */
+  summaryOf: (keys: InteractionSummaryKey[], now: Date) => Promise<InteractionKeySummary[]>
   /** brain.entity_merge as the caller (admins), through the registry. */
   mergeBrainEntities: (ctx: ToolContext, fromId: string, intoId: string) => Promise<void>
 }
@@ -432,7 +432,7 @@ async function viewWire(c: Call, v: View, objects: Map<string, CrmObject>, lists
 // ── reads of records ──────────────────────────────────────────────────────────────────────────
 
 async function hydrateIo(c: Call) {
-  return { store: c.d.store, names: await c.names(), now: c.at, summaries: c.d.summaries }
+  return { store: c.d.store, names: await c.names(), now: c.at, summaryOf: c.d.summaryOf }
 }
 
 async function recordWires(c: Call, records: readonly CrmRecord[], include: ReadonlySet<string> | null): Promise<Map<string, RecordWire>> {

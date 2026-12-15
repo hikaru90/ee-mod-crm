@@ -9,6 +9,7 @@ import { shell as contactsShell } from './contacts/shell'
 import { shell as contributeShell } from './contribute/shell'
 import { shell as contributeHubShell } from './contribute-hub/shell'
 import { shell as coworkersShell } from './coworkers/shell'
+import { shell as crmShell } from './crm/shell'
 import { shell as demoShell } from './demo/shell'
 import { shell as domainsShell } from './domains/shell'
 import { shell as driveShell } from './drive/shell'
@@ -41,6 +42,7 @@ export const PUBLISHED_SHELL = [
   contributeShell,
   contributeHubShell,
   coworkersShell,
+  crmShell,
   demoShell,
   domainsShell,
   driveShell,
