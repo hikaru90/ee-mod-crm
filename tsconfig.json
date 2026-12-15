@@ -1,0 +1,66 @@
+{
+  "$comment": "The core's effective compilerOptions (tsconfig.json + .svelte-kit/tsconfig.json), so module code typechecks the same here as in the core; unlike the core, specs are included (module repos check theirs). scripts/module-extract.spec.ts keeps them in step.",
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": [
+      "esnext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node"
+    ],
+    "strict": true,
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "rewriteRelativeImportExtensions": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "paths": {
+      "eigen-sdk": [
+        "./vendor/eigen-sdk"
+      ],
+      "eigen-sdk/*": [
+        "./vendor/eigen-sdk/*"
+      ],
+      "$app/navigation": [
+        "./vendor/eigen-sdk/official/ui/core/src/lib/module-kit/shims/navigation.ts"
+      ],
+      "$app/forms": [
+        "./vendor/eigen-sdk/official/ui/core/src/lib/module-kit/shims/forms.ts"
+      ],
+      "$app/state": [
+        "./vendor/eigen-sdk/official/ui/core/src/lib/module-kit/shims/state.ts"
+      ],
+      "$app/stores": [
+        "./vendor/eigen-sdk/official/ui/core/src/lib/module-kit/shims/stores.ts"
+      ],
+      "$app/paths": [
+        "./vendor/eigen-sdk/official/ui/core/src/lib/module-kit/shims/paths.ts"
+      ],
+      "$app/environment": [
+        "./vendor/eigen-sdk/official/ui/core/src/lib/module-kit/shims/environment.ts"
+      ],
+      "$env/dynamic/public": [
+        "./vendor/eigen-sdk/official/ui/core/src/lib/module-kit/shims/env-public.ts"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.js",
+    "**/*.svelte"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    ".core"
+  ]
+}
