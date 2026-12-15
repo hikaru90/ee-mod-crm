@@ -364,7 +364,8 @@ export function describeCrmStore(name: string, fresh: () => Promise<CrmStore>): 
       expect(moved).toMatchObject({ id: c.id, on: true, keepSyncing: false, cursor, lastRunAt: later(1), lastError: 'Contacts is off', createdBy: 'ada', updatedAt: later(1) })
       expect((await s.putSyncSource({ kind: 'contacts', listId: null, by: null, at: later(2), cursor: null, lastError: null })).cursor).toBeNull()
       const l1 = await s.putSyncSource({ kind: 'email_list', listId: 'list-1', by: 'ada', at: AT, on: true })
-      await s.putSyncSource({ kind: 'email_list', listId: 'list-2', by: 'ada', at: AT })
+      // Created later than list-1: sources list by kind, then creation time (the id only breaks a same-instant tie).
+      await s.putSyncSource({ kind: 'email_list', listId: 'list-2', by: 'ada', at: later(3) })
       expect(l1).toMatchObject({ kind: 'email_list', listId: 'list-1', on: true, keepSyncing: true })
       expect((await s.syncSources()).map((x) => [x.kind, x.listId, x.on])).toEqual([
         ['contacts', null, true],
