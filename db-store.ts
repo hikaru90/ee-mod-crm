@@ -23,6 +23,12 @@ import {
   type QueryPage,
   type SortSpec,
   type StoredValue,
+  type SyncBase,
+  type SyncLink,
+  type SyncLinkKind,
+  type SyncSource,
+  type SyncSourceKind,
+  type SyncSourcePatch,
   type ValueChange,
   type ValueTarget,
   type View,
@@ -231,6 +237,48 @@ const toNote = (r: NoteRow): Note => ({
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   updatedBy: actor(r.updated_by_kind, r.updated_by_id),
+})
+
+type SyncSourceRow = {
+  id: string
+  kind: SyncSourceKind
+  list_id: string | null
+  on: boolean
+  keep_syncing: boolean
+  cursor_updated_at: string | null
+  cursor_id: string | null
+  last_run_at: Date | null
+  last_error: string | null
+  created_by: string | null
+  created_at: Date
+  updated_at: Date
+}
+const SYNC_SOURCE_COLUMNS = 'id::text, kind, list_id, "on", keep_syncing, cursor_updated_at, cursor_id, last_run_at, last_error, created_by, created_at, updated_at'
+const toSyncSource = (r: SyncSourceRow): SyncSource => ({
+  id: r.id,
+  kind: r.kind,
+  listId: r.list_id,
+  on: r.on,
+  keepSyncing: r.keep_syncing,
+  cursor: r.cursor_updated_at !== null && r.cursor_id !== null ? { updatedAt: r.cursor_updated_at, id: r.cursor_id } : null,
+  lastRunAt: r.last_run_at,
+  lastError: r.last_error,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+})
+
+type SyncLinkRow = { id: string; source_kind: SyncLinkKind; source_id: string; list_id: string | null; record_id: string; base: SyncBase; synced_at: Date; last_error: string | null }
+const SYNC_LINK_COLUMNS = 'id::text, source_kind, source_id, list_id, record_id::text, base, synced_at, last_error'
+const toSyncLink = (r: SyncLinkRow): SyncLink => ({
+  id: r.id,
+  sourceKind: r.source_kind,
+  sourceId: r.source_id,
+  listId: r.list_id,
+  recordId: r.record_id,
+  base: r.base,
+  syncedAt: r.synced_at,
+  lastError: r.last_error,
 })
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -499,6 +547,8 @@ export class PgCrmStore implements CrmStore {
       await tx`DELETE FROM list_entry WHERE record_id = ${mergeId}::uuid AND list_id IN (SELECT list_id FROM list_entry WHERE record_id = ${keepId}::uuid)`
       await tx`UPDATE list_entry SET record_id = ${keepId}::uuid WHERE record_id = ${mergeId}::uuid`
       await tx`UPDATE note SET record_id = ${keepId}::uuid WHERE record_id = ${mergeId}::uuid`
+      // Its links to contacts and Email lists stay with the person (each contact keeps syncing, now to the kept record).
+      await tx`UPDATE sync_link SET record_id = ${keepId}::uuid WHERE record_id = ${mergeId}::uuid`
       await tx`DELETE FROM record WHERE id = ${mergeId}::uuid`
     })
   }
@@ -705,5 +755,121 @@ export class PgCrmStore implements CrmStore {
       await tx`UPDATE list SET shared_user_ids = array_remove(shared_user_ids, ${memberId}) WHERE ${memberId} = ANY(shared_user_ids)`
       await tx`UPDATE value SET active_until = ${at} WHERE member_id = ${memberId} AND active_until IS NULL`
     })
+  }
+
+  // ── sync ────────────────────────────────────────────────────────────────────────────────────
+
+  async lastChanges(recordIds: readonly string[], attributeIds: readonly string[]): Promise<Map<string, Date>> {
+    const r = recordIds.filter((x) => asUuid(x))
+    const a = attributeIds.filter((x) => asUuid(x))
+    if (r.length === 0 || a.length === 0) return new Map()
+    const rows = await this.sql<{ record_id: string; attribute_id: string; at: Date }[]>`
+      SELECT record_id::text, attribute_id::text, max(greatest(active_from, coalesce(active_until, active_from))) AS at
+      FROM value WHERE record_id = ANY(${r as string[]}::uuid[]) AND attribute_id = ANY(${a as string[]}::uuid[])
+      GROUP BY record_id, attribute_id`
+    return new Map(rows.map((x) => [`${x.record_id}|${x.attribute_id}`, x.at]))
+  }
+
+  async syncSources(): Promise<SyncSource[]> {
+    const rows = await this.sql.unsafe<SyncSourceRow[]>(`SELECT ${SYNC_SOURCE_COLUMNS} FROM sync_source ORDER BY kind, created_at, id`)
+    return rows.map(toSyncSource)
+  }
+
+  async syncSource(kind: SyncSourceKind, listId: string | null): Promise<SyncSource | null> {
+    const [row] = await this.sql.unsafe<SyncSourceRow[]>(`SELECT ${SYNC_SOURCE_COLUMNS} FROM sync_source WHERE kind = $1 AND coalesce(list_id, '') = coalesce($2, '')`, [kind, listId])
+    return row ? toSyncSource(row) : null
+  }
+
+  async putSyncSource(s: { kind: SyncSourceKind; listId: string | null; by: string | null; at: Date } & SyncSourcePatch): Promise<SyncSource> {
+    return this.sql.begin(async (tx) => {
+      await tx`
+        INSERT INTO sync_source (kind, list_id, created_by, created_at, updated_at) VALUES (${s.kind}, ${s.listId}, ${s.by}, ${s.at}, ${s.at})
+        ON CONFLICT (kind, (coalesce(list_id, ''))) DO NOTHING`
+      const sets: string[] = ['updated_at = $3']
+      const params: unknown[] = [s.kind, s.listId, s.at]
+      const set = (column: string, value: unknown) => {
+        params.push(value)
+        sets.push(`${column} = $${params.length}`)
+      }
+      if (s.on !== undefined) set('"on"', s.on)
+      if (s.keepSyncing !== undefined) set('keep_syncing', s.keepSyncing)
+      if (s.cursor !== undefined) {
+        set('cursor_updated_at', s.cursor?.updatedAt ?? null)
+        set('cursor_id', s.cursor?.id ?? null)
+      }
+      if (s.lastRunAt !== undefined) set('last_run_at', s.lastRunAt)
+      if (s.lastError !== undefined) set('last_error', s.lastError)
+      const [row] = await tx.unsafe<SyncSourceRow[]>(
+        `UPDATE sync_source SET ${sets.join(', ')} WHERE kind = $1 AND coalesce(list_id, '') = coalesce($2, '') RETURNING ${SYNC_SOURCE_COLUMNS}`,
+        params as never[],
+      )
+      return toSyncSource(row!)
+    })
+  }
+
+  async syncLink(sourceKind: SyncLinkKind, sourceId: string): Promise<SyncLink | null> {
+    const [row] = await this.sql.unsafe<SyncLinkRow[]>(`SELECT ${SYNC_LINK_COLUMNS} FROM sync_link WHERE source_kind = $1 AND source_id = $2`, [sourceKind, sourceId])
+    return row ? toSyncLink(row) : null
+  }
+
+  async addSyncLink(l: Omit<SyncLink, 'id'>): Promise<SyncLink> {
+    try {
+      const [row] = await this.sql.unsafe<SyncLinkRow[]>(
+        `INSERT INTO sync_link (source_kind, source_id, list_id, record_id, base, synced_at, last_error) VALUES ($1, $2, $3, $4::uuid, $5::jsonb, $6, $7) RETURNING ${SYNC_LINK_COLUMNS}`,
+        [l.sourceKind, l.sourceId, l.listId, l.recordId, JSON.stringify(l.base), l.syncedAt, l.lastError],
+      )
+      return toSyncLink(row!)
+    } catch (err) {
+      if ((err as { code?: string }).code === '23505') throw new Error(`The ${l.sourceKind === 'contacts' ? 'contact' : 'audience entry'} ${l.sourceId} is linked to a record already.`)
+      throw err
+    }
+  }
+
+  async updateSyncLink(id: string, patch: { base?: SyncBase; syncedAt?: Date; lastError?: string | null }): Promise<void> {
+    if (!asUuid(id)) throw new Error(`No sync link ${id}.`)
+    const sets: string[] = []
+    const params: unknown[] = [id]
+    const set = (column: string, value: unknown, cast = '') => {
+      params.push(value)
+      sets.push(`${column} = $${params.length}${cast}`)
+    }
+    if (patch.base !== undefined) set('base', JSON.stringify(patch.base), '::jsonb')
+    if (patch.syncedAt !== undefined) set('synced_at', patch.syncedAt)
+    if (patch.lastError !== undefined) set('last_error', patch.lastError)
+    if (sets.length === 0) return
+    const rows = await this.sql.unsafe(`UPDATE sync_link SET ${sets.join(', ')} WHERE id = $1::uuid RETURNING id`, params as never[])
+    if (!rows[0]) throw new Error(`No sync link ${id}.`)
+  }
+
+  async deleteSyncLink(id: string): Promise<boolean> {
+    if (!asUuid(id)) return false
+    const rows = await this.sql`DELETE FROM sync_link WHERE id = ${id}::uuid RETURNING id`
+    return rows.length > 0
+  }
+
+  async syncLinkCounts(): Promise<Map<string, number>> {
+    const rows = await this.sql<{ key: string; n: number }[]>`
+      SELECT CASE WHEN source_kind = 'contacts' THEN 'contacts' ELSE 'email:' || list_id END AS key, count(DISTINCT record_id)::int AS n
+      FROM sync_link GROUP BY 1`
+    return new Map(rows.map((r) => [r.key, r.n]))
+  }
+
+  async syncLinkErrors(limit: number): Promise<SyncLink[]> {
+    const rows = await this.sql.unsafe<SyncLinkRow[]>(`SELECT ${SYNC_LINK_COLUMNS} FROM sync_link WHERE last_error IS NOT NULL ORDER BY synced_at DESC, id LIMIT $1`, [limit])
+    return rows.map(toSyncLink)
+  }
+
+  async syncPushQueue(attributeIds: readonly string[], limit: number): Promise<SyncLink[]> {
+    const a = attributeIds.filter((x) => asUuid(x))
+    if (a.length === 0) return []
+    const rows = await this.sql.unsafe<SyncLinkRow[]>(
+      `SELECT ${SYNC_LINK_COLUMNS.split(', ').map((c) => `l.${c}`).join(', ')} FROM sync_link l
+       WHERE l.source_kind = 'contacts' AND EXISTS (
+         SELECT 1 FROM value v WHERE v.record_id = l.record_id AND v.attribute_id = ANY($1::uuid[])
+           AND ((v.active_from > l.synced_at AND NOT (v.set_by_kind = 'sync' AND v.set_by_id IS NOT DISTINCT FROM 'contacts')) OR v.active_until > l.synced_at))
+       ORDER BY l.synced_at, l.id LIMIT $2`,
+      [a, limit],
+    )
+    return rows.map(toSyncLink)
   }
 }

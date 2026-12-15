@@ -7,7 +7,7 @@ process. Apache-2.0.
 
 A CRM on Attio's model — objects, attributes, records, lists and views, with typed values that keep
 their history — over the company's own data. This repo is the engine, every `crm.*` tool, and the
-pages (`/m/crm`, a record, the fields), which draw the core's records UI (the kit's table, board,
+pages (`/m/crm`, a record, the fields, Import & sync), which draw the core's records UI (the kit's table, board,
 toolbar and record page) and are clients of the tools only.
 
 ## Design
@@ -25,6 +25,8 @@ toolbar and record page) and are clients of the tools only.
 | `value` | typed values with history | `attribute_id`, `record_id` xor `entry_id`, one of `text_value` / `number_value` (+ `currency_code`) / `date_value` / `bool_value` / `option_id` / `member_id` / `ref_record_id`, `unique_key`, `active_from`, `active_until` (null = current), `set_by_kind` (member / ai / system), `set_by_id` |
 | `view` | a saved table or board over an object or a list | `object_id` xor `list_id`, `title`, `kind`, `filter` (Attio JSON), `sorts`, `group_by`, `columns` (slug + width), `sum_attribute` (a board's column totals, `0002_view_sum.sql`), `visibility` (shared / personal), `owner_id`, `position` |
 | `note` | markdown on a record | `record_id`, `title`, `body`, `created_by_*`, `updated_by_*` |
+| `sync_source` | a sync source an admin switched (`0003_sync.sql`) | `kind` (contacts / email_list), `list_id` (Email's list; null for contacts), `on`, `keep_syncing`, `cursor_updated_at` + `cursor_id` (verbatim), `last_run_at`, `last_error`, `created_by`; one per kind and list |
+| `sync_link` | a person linked to a contact or to a row of an Email list | `source_kind` (contacts / email), `source_id` (unique per kind), `list_id`, `record_id` (ON DELETE CASCADE), `base` (the last-synced value per field), `synced_at`, `last_error` |
 
 Current values of a unique attribute are unique (`value_unique_current`: `attribute_id, unique_key`
 where `active_until IS NULL`). Deleting a record deletes its values, entries, notes and every relation
@@ -55,9 +57,12 @@ value pointing at it.
 
 Every write ends the current value (`active_until`) and adds the new one with who set it: `member` (a
 person, also through their assistant), `ai` (an AI co-worker or an agent), `system` (the CRM itself,
-e.g. linking a person to their company). **The AI and the system never overwrite or remove a value a
-member set**: such an attribute is left as it is and reported in `kept`. They may add to a several-value
-attribute. Unchanged values stay as they are (their history and author too).
+e.g. linking a person to their company), `sync` (id `contacts` or `email`: an edit made in Contacts, or
+by a subscriber in Email — see Sync). **The AI and the system never overwrite or remove a value a
+member set** (or a sync set): such an attribute is left as it is and reported in `kept`. They may add to
+a several-value attribute. A sync write counts like a member's: it may replace a member's value (the
+last edit wins). Unchanged values stay as they are (their history and author too). The pages name a
+sync's values "Contacts" or "Email".
 
 ### Records
 
@@ -122,9 +127,73 @@ and its team's addresses (People on `team`). Each exchange counts once per recor
 They are columns like any other, but have no history and cannot be filtered or sorted on (see Gaps).
 `created_at` is computed from the record and filters and sorts.
 
+### Sync with Contacts and Email (`sync.ts`)
+
+The CRM keeps its own People; Contacts stays its own module. An admin switches **sources** on
+(`crm.sync_set`, the page `/m/crm/sync`):
+
+- **`contacts`** (one): the contacts **shared with the whole team** — port `contacts.sync`
+  (`ctx.ports.get`; `port_unavailable` while Contacts is off is the source's error, "Contacts is switched
+  off …"). A private contact, or one shared with some people only, never enters the CRM: the port does
+  not show it. Two-way for the identity fields.
+- **`email_list`** (one per list): the people on one of Email's contact lists (`emailAudienceOf(ctx)`,
+  every status), **one-way** into the CRM: the CRM never rewrites what a subscriber entered. No list
+  syncs until an admin picks it.
+
+Each source is `on` or off and `keepSyncing` or a one-off import. Switching on (from off) starts from the
+beginning: that is the import. A one-off import switches itself off once a pull comes back short (it has
+caught up), and its links stop pushing. Switching off deletes nothing.
+
+**Field map**, People ↔ Contacts: `name` ↔ name; `job_title` ↔ title; `company` ↔ organisation (the
+text names the Company whose `name` equals it ignoring case and outer spaces — the oldest —, else the
+sync creates one; back: the linked company's name, or null); `email_addresses` ↔ the email channels (a
+set); `phone_numbers` ↔ the phone channels; `linkedin` ↔ the first LinkedIn channel (written without a
+scheme it is the https address; pushed as one channel or none). Website and other channels are never
+touched. Audience → People: `email_addresses` (added, never removed) and `name` = first and last name
+joined by one space, only when that is not empty. Source values go through the attribute's own parsing,
+so both sides compare as the CRM stores them; a value the CRM cannot hold (a phone "call me") skips that
+field and is the link's error.
+
+**Matching**: an entry with no link is the person holding one of its addresses (exact, normalised); else
+a new person (the sync creates it, `crm.record_created` with `reason: 'sync'`). Then it is linked
+(`sync_link`, one per contact or audience row). Merging records moves the merged one's links to the kept
+record.
+
+**Reconcile** (per field, pure, `reconcileField`): three ways — the base B (the value last synced, kept
+on the link), the source S (its time: the entry's `updatedAt`) and the CRM C (its time: the latest
+change of that attribute's values on the record, a value added or ended), compared as sets (emails and
+organisations ignoring case). S = C: nothing, B := S. Only the source changed (C = B): the CRM takes S.
+Only the CRM changed (S = B): pushed to the contact (B := C) — or, where the CRM never pushes (Email, a
+one-off import), nothing (B := S, so the source's next change wins). Both changed, or no base yet (the
+import): an empty side takes the other's value, else **the later edit wins** (a tie keeps the CRM's). A
+contact always has a name: a cleared CRM name is never pushed empty; the CRM takes the contact's again.
+Email's addresses are add-only: what the CRM holds of S counts as the same, and a removed one stays
+removed. Each field is written on its own (`write.ts`, actor `sync`): one field failing — an address
+another record holds — is the link's error, keeps its old base and leaves the rest.
+
+**Deletes don't cross**: a contact deleted or no longer team-shared drops its link (seen when the CRM
+pushes); the record stays. A record deleted drops its links; the contact stays (and comes back in only
+if it changes later). Leaving or unsubscribing from a list deletes nothing.
+
+**The tick** (the module's one, `live.ts` `crmTick`): anchoring, then one bounded sync pass; both
+always run, and their failures are thrown together afterwards. A pass (also `crm.sync_run_now`; one at
+a time per process): without the CRM in the plan each source that is on says so and nothing runs; else
+each source that is on pulls up to 200 entries changed after its cursor (`changedSince`), reconciles
+each and keeps the cursor after each (a failing entry is counted in the source's error and passed); then
+up to 100 Contacts links whose record changed after `synced_at` — a value added by anyone but the
+Contacts sync itself, or a value ended (an end does not say who ended it) — are read back in one `get`
+and reconciled and pushed (`updateIdentity`, only the changed fields). A sync write never triggers a push
+of its own, and a push that changes nothing is a no-op on the contacts side, so nothing loops. A push
+Contacts refuses is the link's error with its old base kept, so the next change pushes it again.
+
+Tools: `crm.sync_status` (every member: the contacts source and every Email list, switched or not, with
+on, keep in sync, last run, last error, linked records, whether Contacts and Email can be reached, and up
+to 20 links whose last sync failed), `crm.sync_set` (admins: `source` contacts or email_list + `listId`,
+`on`, `keepSyncing` default true), `crm.sync_run_now` (admins: one pass now, its counts).
+
 ### Events
 
-`crm.record_created` `{ recordId, object, by, reason?, personId? }`, `crm.record_updated` `{ recordId,
+`crm.record_created` `{ recordId, object, by, reason?, personId? }` (`reason`: `domain_of_person`, `sync`), `crm.record_updated` `{ recordId,
 object, attributes: slugs, by }`, `crm.stage_changed` `{ recordId, object, listId, list, entryId,
 attribute, from: { optionId, title } | null, to, by }` (a status attribute on the record or on a list
 entry), `crm.list_entry_added` `{ listId, list, entryId, recordId, object, by }`. Co-workers subscribe
@@ -157,6 +226,11 @@ counting each exchange once (`summaryOf`), and the four events in the core's cat
 4. **The records kit:** several-value email, phone, url and domain attributes are shown and edited as
    one comma-separated text (the kit's email/phone/url hold one value); a value change has no timeline
    kind (the record page lists them under "Changes" beside the timeline).
+5. **Sync (C5) is done in this repo** on coreApi 1.10.0 (`contacts.sync`, `emailAudienceOf`). What it
+   cannot see: renaming a Company changes no person's value, so it reaches a linked contact's
+   organisation only with that person's next change; a contact deleted or unshared is noticed when its
+   record changes next (its link then drops). The page's actions (`/m/crm/sync`: `syncSet`, `syncRunNow`)
+   belong in the core's ui-parity map like the others.
 
 ## Pages
 
@@ -175,6 +249,7 @@ plan lives); an action refused so shows the same, never a crash.
 |---|---|---|
 | `/m/crm` (`?object=`, `?list=`, `?view=`) | Records (People, Companies, Deals) and Lists on the left, "New list"; the object's records or the list's entries with the saved views, filter/sort/fields, table or board, paging, edits in place, board moves, "New" (`c`), bulk add to list / remove from list / delete, CSV import (map each column, check, import) and export | `query` → `crm.records_query` (read), `searchRecords` → `crm.records_search` (read), `recordCreate` → `crm.record_create`, `recordUpdate` → `crm.record_update`, `entryUpdate` → `crm.list_entry_update`, `recordDelete` → `crm.record_delete`, `entryAdd` → `crm.list_entry_add`, `entryRemove` → `crm.list_entry_remove`, `viewCreate` → `crm.view_create`, `viewUpdate` → `crm.view_update`, `listCreate` → `crm.list_create`, `importCsv` → `crm.import_csv`, `exportCsv` → `crm.export_csv` (read) |
 | `/m/crm/<object>/<recordId>` | the record page: fields in place, highlights (last interaction, next meeting, touches in 30/90 days, strength as its band with the facts — "Strong · 12 touches in 90 days, last 3 days ago" —, who knows them best with their touches), Activity (notes and stage changes; every other value under Changes), Notes, Lists with the stage there and "Add to list", Related records, Delete | `recordUpdate` → `crm.record_update`, `recordDelete` → `crm.record_delete`, `entryAdd` → `crm.list_entry_add`, `searchRecords` → `crm.records_search` (read), `noteAdd` → `crm.note_add`, `noteEdit` → `crm.note_edit`, `noteDelete` → `crm.note_delete` |
+| `/m/crm/sync` | Import & sync (sidebar): Contacts ("Contacts shared with the whole team") and each Email list, on or off, "Keep in sync", last run, its error, linked records, the records whose last sync failed; "Sync now" — admins change it, everyone else reads it | `syncSet` → `crm.sync_set`, `syncRunNow` → `crm.sync_run_now`; load: `crm.sync_status` (read) |
 | `/m/crm/attributes` (`?object=`, `?list=`) | the fields of an object (admins) or a list (its creator, admins): add (any type, choices or stages, currency, relation with its other side), rename, require, archive/restore; choices and stages: add, rename, recolour, reorder, archive/restore | `attributeCreate` → `crm.attribute_create`, `attributeUpdate` → `crm.attribute_update`, `attributeArchive` → `crm.attribute_archive` |
 
 ## Layout
@@ -182,7 +257,7 @@ plan lives); an action refused so shows the same, never a crash.
 | Path | What |
 |---|---|
 | `release.json` | `id`, `version` (semver), `coreApi` (range), `mounts` (`/m/crm`, a page) |
-| `official.ts`, `manifest.ts`, `live.ts` | the module definition (tools, start: seed + anchoring tick, memberRemoved), its manifest, its wiring to the SDK context |
+| `official.ts`, `manifest.ts`, `live.ts` | the module definition (tools, start: seed + the tick — anchoring, then a sync pass —, memberRemoved), its manifest, its wiring to the SDK context |
 | `tools.ts` | every `crm.*` registry tool and the plan gate |
 | `routes/`, `components/`, `ui/`, `messages.ts` | the pages (see Pages), their components, the mapper onto the kit, the page server and client helpers, the strings |
 | `types.ts` | the model, the store contract, tool and event names |
@@ -191,6 +266,8 @@ plan lives); an action refused so shows the same, never a crash.
 | `query.ts`, `evaluate.ts`, `sql.ts` | Attio filters → QueryAst → in memory / SQL |
 | `hydrate.ts`, `signals.ts` | records on the wire; the computed attributes from the ledger |
 | `anchor.ts` | anchoring records to company-brain entities |
+| `sync.ts`, `company.ts` | the sync with Contacts and Email's audience (reconcile, pass); a person's company from their address |
+| `sync-fakes.ts` | test support: Contacts' `contacts.sync` port and Email's audience in memory |
 | `csv.ts` | CSV in (the Contacts parser) and out |
 | `db-store.ts`, `memory-store.ts`, `store-contract.ts` | the two stores and their one contract spec |
 | `migrations/` | the module's own schema |

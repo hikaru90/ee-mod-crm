@@ -1,5 +1,5 @@
 import { sameData, type ParsedValue } from './values'
-import type { Actor, Attribute, CrmRecord, StoredValue, ValueChange, ValueData, ValueTarget } from './types'
+import { isPersonsEdit, type Actor, type Attribute, type CrmRecord, type CrmStore, type StoredValue, type ValueChange, type ValueData, type ValueTarget } from './types'
 
 /**
  * How a write becomes value changes (both stores apply them atomically, store.applyChanges).
@@ -13,6 +13,9 @@ import type { Actor, Attribute, CrmRecord, StoredValue, ValueChange, ValueData, 
  * **A member's value wins.** The AI and the system never overwrite or remove a value a member set:
  * a `set` by them on an attribute holding a member's value changes nothing (the attribute is reported
  * as kept), and a `remove` skips a member's values. They may `add` to a several-value attribute.
+ * A sync write (actor `sync`: an edit made in Contacts or by a subscriber in Email) is a person's edit
+ * too: it may replace a member's value (last edit wins, sync.ts), and the AI and the system never
+ * replace a sync's value, as they never replace a member's.
  *
  * **Relations stay two-sided.** A relation attribute and its inverse (on the other object) always
  * agree: adding T to R.company adds R to T.team; when the inverse holds one value only, the record it
@@ -28,6 +31,13 @@ export type WriteIo = {
   attribute(id: string): Promise<Attribute | null>
   record(id: string): Promise<CrmRecord | null>
 }
+
+/** The WriteIo over a store (the tools, the sync, linking a person to their company). */
+export const storeIo = (store: CrmStore): WriteIo => ({
+  current: async (t, attributeId) => (await store.currentValues('recordId' in t ? { recordIds: [t.recordId] } : { entryIds: [t.entryId] })).filter((v) => v.attributeId === attributeId),
+  attribute: (id) => store.attribute(id),
+  record: (id) => store.record(id),
+})
 
 export type StatusChange = { attributeId: string; from: string | null; to: string | null }
 
@@ -67,14 +77,15 @@ class Batch {
   }
 }
 
-const isMembers = (v: StoredValue) => v.setBy.kind === 'member'
+/** A value a person set: a member, or a sync (an edit made in Contacts or Email). */
+const isMembers = (v: StoredValue) => isPersonsEdit(v.setBy)
 
 export async function planWrites(target: ValueTarget, ops: readonly WriteOp[], actor: Actor, io: WriteIo): Promise<WritePlan> {
   const batch = new Batch()
   const changed: string[] = []
   const kept: string[] = []
   const statusChanges: StatusChange[] = []
-  const byMember = actor.kind === 'member'
+  const byMember = isPersonsEdit(actor)
   const recordId = 'recordId' in target ? target.recordId : null
 
   for (const op of ops) {

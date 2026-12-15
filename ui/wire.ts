@@ -97,3 +97,14 @@ export type Lens = { kind: 'object'; object: string } | { kind: 'list'; list: st
 
 /** The tool input naming a lens (crm.records_query, crm.views_list, crm.attributes_list, …). */
 export const lensTarget = (lens: Lens): { object: string } | { list: string } => (lens.kind === 'list' ? { list: lens.list } : { object: lens.object })
+
+/** crm.sync_status: one source as the page shows it. */
+export type SyncSourceWire = { on: boolean; keepSyncing: boolean; lastRunAt: string | null; lastError: string | null; linked: number }
+export type SyncStatusWire = {
+  canManage: boolean
+  contacts: SyncSourceWire & { available: boolean; unavailable: string | null }
+  email: { available: boolean; unavailable: string | null; lists: Array<SyncSourceWire & { listId: string; name: string | null; contacts: number | null }> }
+  errors: Array<{ source: 'contacts' | 'email'; sourceId: string; listId: string | null; recordId: string; displayName: string | null; error: string | null; syncedAt: string }>
+}
+/** crm.sync_run_now. */
+export type SyncRunWire = { created: number; updated: number; pushed: number; linked: number; unlinked: number; errors: number }

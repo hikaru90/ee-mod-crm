@@ -17,6 +17,7 @@ export const AT = new Date('2026-12-15T10:00:00.000Z')
 export const later = (ms: number) => new Date(AT.getTime() + ms)
 export const ANNA: Actor = { kind: 'member', id: 'anna' }
 export const AI: Actor = { kind: 'ai', id: 'coworker-1' }
+export const SYNC: Actor = { kind: 'sync', id: 'contacts' }
 const MEMBERS = new Set(['anna', 'ben'])
 
 export const io = (s: CrmStore): WriteIo => ({
@@ -350,6 +351,118 @@ export function describeCrmStore(name: string, fresh: () => Promise<CrmStore>): 
       expect(await s.view(shared.id)).not.toBeNull()
       expect((await s.list(l.id))!.sharedUserIds).toEqual(['anna'])
       expect((await s.currentValues({ recordIds: [d.id] })).some((v) => v.data.memberId === 'ben')).toBe(false)
+    })
+
+    it('sync sources: one per kind (and list), created on first put, switched and moved on; a cursor kept verbatim and reset with null', async () => {
+      const s = await fresh()
+      expect(await s.syncSources()).toEqual([])
+      expect(await s.syncSource('contacts', null)).toBeNull()
+      const c = await s.putSyncSource({ kind: 'contacts', listId: null, by: 'ada', at: AT, on: true, keepSyncing: false })
+      expect(c).toMatchObject({ kind: 'contacts', listId: null, on: true, keepSyncing: false, cursor: null, lastRunAt: null, lastError: null, createdBy: 'ada', createdAt: AT, updatedAt: AT })
+      const cursor = { updatedAt: '2026-12-15T10:00:00.123456+00:00', id: 'c-9' }
+      const moved = await s.putSyncSource({ kind: 'contacts', listId: null, by: null, at: later(1), cursor, lastRunAt: later(1), lastError: 'Contacts is off' })
+      expect(moved).toMatchObject({ id: c.id, on: true, keepSyncing: false, cursor, lastRunAt: later(1), lastError: 'Contacts is off', createdBy: 'ada', updatedAt: later(1) })
+      expect((await s.putSyncSource({ kind: 'contacts', listId: null, by: null, at: later(2), cursor: null, lastError: null })).cursor).toBeNull()
+      const l1 = await s.putSyncSource({ kind: 'email_list', listId: 'list-1', by: 'ada', at: AT, on: true })
+      await s.putSyncSource({ kind: 'email_list', listId: 'list-2', by: 'ada', at: AT })
+      expect(l1).toMatchObject({ kind: 'email_list', listId: 'list-1', on: true, keepSyncing: true })
+      expect((await s.syncSources()).map((x) => [x.kind, x.listId, x.on])).toEqual([
+        ['contacts', null, true],
+        ['email_list', 'list-1', true],
+        ['email_list', 'list-2', false],
+      ])
+      expect((await s.syncSource('email_list', 'list-1'))!.id).toBe(l1.id)
+    })
+
+    it('sync links: one per source entry; base, time and error change; counts per source; errors newest first; a record deleted takes its links, a merge moves them', async () => {
+      const s = await fresh()
+      const { people } = await seeded(s)
+      const p = await s.createRecord({ objectId: people.id, createdBy: SYNC, at: AT })
+      const q = await s.createRecord({ objectId: people.id, createdBy: ANNA, at: AT })
+      expect((await s.record(p.id))!.createdBy).toEqual(SYNC)
+      const a = await s.addSyncLink({ sourceKind: 'contacts', sourceId: 'c-1', listId: null, recordId: p.id, base: {}, syncedAt: AT, lastError: null })
+      await expect(s.addSyncLink({ sourceKind: 'contacts', sourceId: 'c-1', listId: null, recordId: q.id, base: {}, syncedAt: AT, lastError: null })).rejects.toThrow(/linked to a record already/)
+      const b = await s.addSyncLink({ sourceKind: 'email', sourceId: 'm-1', listId: 'list-1', recordId: p.id, base: {}, syncedAt: AT, lastError: null })
+      await s.addSyncLink({ sourceKind: 'email', sourceId: 'm-2', listId: 'list-1', recordId: q.id, base: {}, syncedAt: AT, lastError: null })
+      await s.addSyncLink({ sourceKind: 'email', sourceId: 'm-3', listId: 'list-2', recordId: p.id, base: {}, syncedAt: AT, lastError: null })
+      await s.updateSyncLink(a.id, { base: { name: ['Ada'], email_addresses: ['ada@acme.com'] }, syncedAt: later(5), lastError: 'Contacts did not take it' })
+      await s.updateSyncLink(b.id, { lastError: 'An address another record holds' })
+      expect(await s.syncLink('contacts', 'c-1')).toEqual({ ...a, base: { name: ['Ada'], email_addresses: ['ada@acme.com'] }, syncedAt: later(5), lastError: 'Contacts did not take it' })
+      expect(await s.syncLink('contacts', 'nope')).toBeNull()
+      expect(Object.fromEntries(await s.syncLinkCounts())).toEqual({ contacts: 1, 'email:list-1': 2, 'email:list-2': 1 })
+      expect((await s.syncLinkErrors(10)).map((l) => l.sourceId)).toEqual(['c-1', 'm-1'])
+      expect((await s.syncLinkErrors(1)).map((l) => l.sourceId)).toEqual(['c-1'])
+      await s.updateSyncLink(a.id, { lastError: null })
+      expect((await s.syncLink('contacts', 'c-1'))!.lastError).toBeNull()
+
+      // A merge moves the merged record's links to the kept one.
+      await s.mergeRecords(q.id, p.id, [], ANNA, later(10))
+      expect((await s.syncLink('contacts', 'c-1'))!.recordId).toBe(q.id)
+      expect((await s.syncLink('email', 'm-3'))!.recordId).toBe(q.id)
+      expect(Object.fromEntries(await s.syncLinkCounts())).toEqual({ contacts: 1, 'email:list-1': 1, 'email:list-2': 1 })
+      // A record deleted takes its links (the contact stays where it is).
+      await s.deleteRecord(q.id)
+      expect(await s.syncLink('contacts', 'c-1')).toBeNull()
+      expect(await s.syncLinkCounts()).toEqual(new Map())
+      const r = await s.createRecord({ objectId: people.id, createdBy: ANNA, at: AT })
+      const c = await s.addSyncLink({ sourceKind: 'contacts', sourceId: 'c-2', listId: null, recordId: r.id, base: {}, syncedAt: AT, lastError: null })
+      expect(await s.deleteSyncLink(c.id)).toBe(true)
+      expect(await s.deleteSyncLink(c.id)).toBe(false)
+    })
+
+    it('a sync write counts like a member’s: it replaces a member’s value, and the AI never replaces a sync’s', async () => {
+      const s = await fresh()
+      const { people, pa } = await seeded(s)
+      const p = await s.createRecord({ objectId: people.id, createdBy: ANNA, at: AT })
+      await write(s, { recordId: p.id }, pa, { job_title: 'CEO' }, ANNA)
+      expect((await write(s, { recordId: p.id }, pa, { job_title: 'CTO' }, SYNC, later(1))).kept).toEqual([])
+      const title = pa.find((a) => a.slug === 'job_title')!
+      expect((await s.currentValues({ recordIds: [p.id] })).find((v) => v.attributeId === title.id)).toMatchObject({ data: { text: 'CTO' }, setBy: SYNC })
+      expect((await write(s, { recordId: p.id }, pa, { job_title: 'Founder' }, AI, later(2))).kept).toEqual([title.id])
+      expect((await write(s, { recordId: p.id }, pa, { job_title: 'Chair' }, ANNA, later(3))).kept).toEqual([])
+    })
+
+    it('lastChanges: per record and attribute, the latest value added or ended', async () => {
+      const s = await fresh()
+      const { people, pa } = await seeded(s)
+      const p = await s.createRecord({ objectId: people.id, createdBy: ANNA, at: AT })
+      const title = pa.find((a) => a.slug === 'job_title')!
+      const name = pa.find((a) => a.slug === 'name')!
+      await write(s, { recordId: p.id }, pa, { job_title: 'CEO', name: 'Ada' }, ANNA, later(1))
+      await write(s, { recordId: p.id }, pa, { job_title: null }, ANNA, later(7))
+      const got = await s.lastChanges([p.id], [title.id, name.id, pa.find((a) => a.slug === 'linkedin')!.id])
+      expect(got.get(`${p.id}|${title.id}`)).toEqual(later(7))
+      expect(got.get(`${p.id}|${name.id}`)).toEqual(later(1))
+      expect(got.size).toBe(2)
+      expect(await s.lastChanges([], [title.id])).toEqual(new Map())
+    })
+
+    it('syncPushQueue: contacts links whose record changed after they synced — not by the Contacts sync itself, but any end; least recently synced first', async () => {
+      const s = await fresh()
+      const { people, pa } = await seeded(s)
+      const synced = pa.filter((a) => ['name', 'job_title', 'email_addresses'].includes(a.slug)).map((a) => a.id)
+      const mk = async () => s.createRecord({ objectId: people.id, createdBy: ANNA, at: AT })
+      const [byMember, bySync, byEmail, cleared, untouched, otherAttr, audience] = await Promise.all([mk(), mk(), mk(), mk(), mk(), mk(), mk()])
+      await write(s, { recordId: cleared.id }, pa, { job_title: 'CEO' }, SYNC, AT)
+      const link = (r: { id: string }, id: string, at: Date, kind: 'contacts' | 'email' = 'contacts') =>
+        s.addSyncLink({ sourceKind: kind, sourceId: id, listId: kind === 'email' ? 'list-1' : null, recordId: r.id, base: {}, syncedAt: at, lastError: null })
+      await link(byMember, 'c-member', later(3))
+      await link(bySync, 'c-sync', later(1))
+      await link(byEmail, 'c-email', later(2))
+      await link(cleared, 'c-cleared', later(1))
+      await link(untouched, 'c-untouched', later(1))
+      await link(otherAttr, 'c-other', later(1))
+      await link(audience, 'm-audience', later(1), 'email')
+      await write(s, { recordId: byMember.id }, pa, { name: 'Ada' }, ANNA, later(5))
+      await write(s, { recordId: bySync.id }, pa, { name: 'Ben' }, SYNC, later(5))
+      await write(s, { recordId: byEmail.id }, pa, { name: 'Cy' }, { kind: 'sync', id: 'email' }, later(5))
+      await write(s, { recordId: cleared.id }, pa, { job_title: null }, ANNA, later(5))
+      await write(s, { recordId: untouched.id }, pa, { name: 'Dee' }, ANNA, AT)
+      await write(s, { recordId: otherAttr.id }, pa, { description: 'met at the fair' }, ANNA, later(5))
+      await write(s, { recordId: audience.id }, pa, { name: 'Eve' }, ANNA, later(5))
+      expect((await s.syncPushQueue(synced, 10)).map((l) => l.sourceId)).toEqual(['c-cleared', 'c-email', 'c-member'])
+      expect((await s.syncPushQueue(synced, 1)).length).toBe(1)
+      expect(await s.syncPushQueue([], 10)).toEqual([])
     })
   })
 }

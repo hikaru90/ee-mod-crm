@@ -84,11 +84,11 @@ describe.skipIf(!url)('CRM store (Postgres, module role)', () => {
     const [who] = await sql`SELECT current_user AS u, current_schema() AS s`
     expect(who).toEqual({ u: ROLE, s: ROLE })
     const tables = await owner`SELECT table_name FROM information_schema.tables WHERE table_schema = ${ROLE} ORDER BY table_name`
-    expect(tables.map((r) => r.table_name)).toEqual(['attribute', 'attribute_option', 'list', 'list_entry', 'note', 'object', 'record', 'value', 'view'])
+    expect(tables.map((r) => r.table_name)).toEqual(['attribute', 'attribute_option', 'list', 'list_entry', 'note', 'object', 'record', 'sync_link', 'sync_source', 'value', 'view'])
   })
 
   it('a unique value held by a current value is refused by the index too, not only by the store', async () => {
-    await sql`TRUNCATE object, list, attribute, attribute_option, record, list_entry, value, view, note CASCADE`
+    await sql`TRUNCATE object, list, attribute, attribute_option, record, list_entry, value, view, note, sync_source, sync_link CASCADE`
     const [o] = await sql`INSERT INTO object (slug, singular, plural) VALUES ('people', 'Person', 'People') RETURNING id`
     const [a] = await sql`INSERT INTO attribute (object_id, slug, title, type, "unique", position, created_at) VALUES (${o!.id}, 'email', 'Email', 'email', true, 0, now()) RETURNING id`
     const [r1] = await sql`INSERT INTO record (object_id, created_at, created_by_kind) VALUES (${o!.id}, now(), 'system') RETURNING id`
@@ -97,8 +97,22 @@ describe.skipIf(!url)('CRM store (Postgres, module role)', () => {
     await expect(sql`INSERT INTO value (attribute_id, record_id, text_value, unique_key, active_from, set_by_kind) VALUES (${a!.id}, ${r2!.id}, 'a@b.de', 'a@b.de', now(), 'system')`).rejects.toThrow(/value_unique_current/)
   })
 
+  it('0003_sync: values and records take the sync actor; a source is one per kind and list, a link one per entry', async () => {
+    await sql`TRUNCATE object, list, attribute, attribute_option, record, list_entry, value, view, note, sync_source, sync_link CASCADE`
+    const [o] = await sql`INSERT INTO object (slug, singular, plural) VALUES ('people', 'Person', 'People') RETURNING id`
+    const [r] = await sql`INSERT INTO record (object_id, created_at, created_by_kind, created_by_id) VALUES (${o!.id}, now(), 'sync', 'contacts') RETURNING id`
+    await expect(sql`INSERT INTO record (object_id, created_at, created_by_kind) VALUES (${o!.id}, now(), 'robot')`).rejects.toThrow(/record_created_by_kind_check/)
+    await sql`INSERT INTO sync_source (kind, created_at, updated_at) VALUES ('contacts', now(), now())`
+    await expect(sql`INSERT INTO sync_source (kind, created_at, updated_at) VALUES ('contacts', now(), now())`).rejects.toThrow(/sync_source_one/)
+    await expect(sql`INSERT INTO sync_source (kind, created_at, updated_at) VALUES ('email_list', now(), now())`).rejects.toThrow(/check/)
+    await sql`INSERT INTO sync_link (source_kind, source_id, record_id, synced_at) VALUES ('contacts', 'c-1', ${r!.id}, now())`
+    await expect(sql`INSERT INTO sync_link (source_kind, source_id, record_id, synced_at) VALUES ('contacts', 'c-1', ${r!.id}, now())`).rejects.toThrow(/sync_link_source_kind_source_id_key/)
+    await sql`DELETE FROM record WHERE id = ${r!.id}`
+    expect(await sql`SELECT 1 FROM sync_link`).toHaveLength(0)
+  })
+
   describeCrmStore('Postgres', async () => {
-    await sql`TRUNCATE object, list, attribute, attribute_option, record, list_entry, value, view, note CASCADE`
+    await sql`TRUNCATE object, list, attribute, attribute_option, record, list_entry, value, view, note, sync_source, sync_link CASCADE`
     return new PgCrmStore(sql)
   })
 })

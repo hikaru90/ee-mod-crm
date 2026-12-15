@@ -3,14 +3,17 @@ import {
   brainEntitiesOf,
   companyOf,
   directoryOf,
+  emailAudienceOf,
   interactionsOf,
   planOf,
   privacyOf,
+  type ContactsSync,
   type OfficialModuleContext,
 } from 'eigen-sdk/official'
 import { anchorPending, type AnchorRun } from './anchor'
 import { PgCrmStore } from './db-store'
 import { seedStandard } from './seed'
+import { runSyncPass, type SyncPorts, type SyncRun } from './sync'
 import type { CrmDeps } from './tools'
 import type { CrmStore } from './types'
 
@@ -23,7 +26,9 @@ import type { CrmStore } from './types'
  *  - people: `directoryOf(ctx)` (members, former members, groups) and `privacyOf(ctx)` for names;
  *  - the interaction ledger: `interactionsOf(ctx).summaryOf` (one key per record);
  *  - the brain: `brainEntitiesOf(ctx)` (anchoring, anchor.ts) and `brain.entity_merge` through the
- *    registry as the person merging (record merge).
+ *    registry as the person merging (record merge);
+ *  - the sync (sync.ts): Contacts' port `contacts.sync` (`ctx.ports.get`, looked up at every use:
+ *    `port_unavailable` while Contacts is off) and Email's audience (`emailAudienceOf(ctx)`).
  */
 
 let bound: OfficialModuleContext | null = null
@@ -47,6 +52,13 @@ export function ensureSeeded(store: CrmStore): Promise<void> {
   return seeded
 }
 
+function syncPorts(ctx: OfficialModuleContext): SyncPorts {
+  return {
+    contacts: () => ctx.ports.get<ContactsSync>('contacts.sync'),
+    audience: () => emailAudienceOf(ctx),
+  }
+}
+
 export async function crmDeps(): Promise<CrmDeps> {
   const ctx = wired()
   const store = new PgCrmStore(ctx.data.db())
@@ -67,6 +79,7 @@ export async function crmDeps(): Promise<CrmDeps> {
     mergeBrainEntities: async (call, fromId, intoId) => {
       await ctx.registry.execute('brain.entity_merge', { fromId, intoId }, { principal: call.principal, requestId: call.requestId })
     },
+    sync: syncPorts(ctx),
   }
 }
 
@@ -90,6 +103,46 @@ export async function anchorTick(): Promise<AnchorRun> {
   })
 }
 
-export function startAnchoring(ctx: OfficialModuleContext): () => void {
-  return backgroundOf(ctx).provideTick(() => anchorTick())
+/** One sync pass (the module's tick, after anchoring). */
+export async function syncTick(): Promise<SyncRun> {
+  const ctx = wired()
+  const store = new PgCrmStore(ctx.data.db())
+  await ensureSeeded(store)
+  return runSyncPass({
+    store,
+    now: () => new Date(),
+    emit: (type, payload) => ctx.events.emit(type, payload),
+    planIncludes: () => planOf(ctx).includes('crm'),
+    ports: syncPorts(ctx),
+  })
+}
+
+/**
+ * The module's one tick: anchoring, then one bounded sync pass. Both always run; a failure of one never
+ * hides the other's — the tick throws them together afterwards (one: as it is; both: one error naming both).
+ */
+export async function crmTick(steps: { anchor: () => Promise<AnchorRun>; sync: () => Promise<SyncRun> } = { anchor: anchorTick, sync: syncTick }): Promise<{ anchor: AnchorRun | null; sync: SyncRun | null }> {
+  const failed: Array<{ step: string; err: unknown }> = []
+  let anchor: AnchorRun | null = null
+  let sync: SyncRun | null = null
+  try {
+    anchor = await steps.anchor()
+  } catch (err) {
+    failed.push({ step: 'anchoring', err })
+  }
+  try {
+    sync = await steps.sync()
+  } catch (err) {
+    failed.push({ step: 'sync', err })
+  }
+  if (failed.length === 1) throw failed[0]!.err
+  if (failed.length > 1) {
+    const text = failed.map((f) => `${f.step}: ${f.err instanceof Error ? f.err.message : String(f.err)}`).join('; ')
+    throw new AggregateError(failed.map((f) => f.err), `crm tick failed — ${text}`)
+  }
+  return { anchor, sync }
+}
+
+export function startTick(ctx: OfficialModuleContext): () => void {
+  return backgroundOf(ctx).provideTick(() => crmTick())
 }

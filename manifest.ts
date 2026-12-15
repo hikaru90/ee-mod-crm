@@ -9,7 +9,7 @@ import { CRM_MODULE_ID, CRM_TOOL_NAMES, CRM_WRITE_TOOLS } from './types'
 export const crmManifest: OfficialModuleManifestFull = {
   id: CRM_MODULE_ID,
   name: 'CRM',
-  version: '0.1.0',
+  version: '0.2.0',
   description: 'People, companies and deals with your own fields, pipelines and saved views — kept current by who your team talks to.',
   tools: [...CRM_TOOL_NAMES],
   approvalGated: [...CRM_WRITE_TOOLS],

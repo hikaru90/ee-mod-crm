@@ -5,6 +5,7 @@
   import ListIcon from '@lucide/svelte/icons/list'
   import Lock from '@lucide/svelte/icons/lock'
   import Plus from '@lucide/svelte/icons/plus'
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import UserRound from '@lucide/svelte/icons/user-round'
   import Box from '@lucide/svelte/icons/box'
   import { resolve } from 'eigen-sdk/official/ui'
@@ -13,7 +14,7 @@
 
   /**
    * The CRM's left navigation (Attio's): Records (People, Companies, Deals and any custom object) and
-   * Lists (every list the member sees), with "New list".
+   * Lists (every list the member sees), with "New list"; then Import & sync (/m/crm/sync).
    */
   let { objects, lists, lens, onNewList }: { objects: ObjectWire[]; lists: ListWire[]; lens: Lens; onNewList: () => void } = $props()
 
@@ -66,5 +67,12 @@
       <Plus class="size-4 shrink-0" aria-hidden="true" />
       {m.crm_new_list()}
     </button>
+  </div>
+
+  <div class="flex flex-col gap-0.5">
+    <a href={resolve('/m/crm/sync')} class={[item, 'text-muted-foreground hover:bg-muted/60 hover:text-foreground']} data-testid="crm-nav-sync">
+      <RefreshCw class="size-4 shrink-0" aria-hidden="true" />
+      <span class="truncate">{m.crm_nav_sync()}</span>
+    </a>
   </div>
 </nav>

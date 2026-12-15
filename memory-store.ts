@@ -17,6 +17,12 @@ import {
   type QueryAst,
   type QueryPage,
   type StoredValue,
+  type SyncBase,
+  type SyncLink,
+  type SyncLinkKind,
+  type SyncSource,
+  type SyncSourceKind,
+  type SyncSourcePatch,
   type ValueChange,
   type ValueTarget,
   type View,
@@ -35,6 +41,8 @@ export class InMemoryCrmStore implements CrmStore {
   private entryRows: ListEntry[] = []
   private viewRows: View[] = []
   private noteRows: Note[] = []
+  private sourceRows: SyncSource[] = []
+  private linkRows: SyncLink[] = []
   private seq = 0
 
   private nextValueId(): string {
@@ -170,6 +178,7 @@ export class InMemoryCrmStore implements CrmStore {
     // Values pointing at it go with it, history included (the SQL's ON DELETE CASCADE).
     this.valueRows = this.valueRows.filter((v) => v.recordId !== id && v.data.refRecordId !== id && !(v.entryId && entries.has(v.entryId)))
     this.noteRows = this.noteRows.filter((n) => n.recordId !== id)
+    this.linkRows = this.linkRows.filter((l) => l.recordId !== id)
     return true
   }
 
@@ -293,6 +302,7 @@ export class InMemoryCrmStore implements CrmStore {
       this.valueRows = this.valueRows.filter((v) => !(v.entryId && dropEntries.has(v.entryId)))
       for (const e of this.entryRows) if (e.recordId === mergeId) e.recordId = keepId
       for (const n of this.noteRows) if (n.recordId === mergeId) n.recordId = keepId
+      for (const l of this.linkRows) if (l.recordId === mergeId) l.recordId = keepId
       this.recordRows.delete(mergeId)
       this.valueRows = this.valueRows.filter((v) => v.recordId !== mergeId && v.data.refRecordId !== mergeId)
     } catch (err) {
@@ -307,6 +317,7 @@ export class InMemoryCrmStore implements CrmStore {
       values: this.valueRows.map(copyValue),
       entries: this.entryRows.map((e) => ({ ...e })),
       notes: this.noteRows.map((n) => ({ ...n })),
+      links: this.linkRows.map(copyLink),
     }
   }
 
@@ -315,6 +326,7 @@ export class InMemoryCrmStore implements CrmStore {
     this.valueRows = s.values
     this.entryRows = s.entries
     this.noteRows = s.notes
+    this.linkRows = s.links
   }
 
   async hasData(): Promise<boolean> {
@@ -483,11 +495,117 @@ export class InMemoryCrmStore implements CrmStore {
     for (const l of this.listRows) l.sharedUserIds = l.sharedUserIds.filter((x) => x !== memberId)
     for (const v of this.valueRows) if (v.activeUntil === null && v.data.memberId === memberId) v.activeUntil = at
   }
+
+  // ── sync ────────────────────────────────────────────────────────────────────────────────────
+
+  async lastChanges(recordIds: readonly string[], attributeIds: readonly string[]): Promise<Map<string, Date>> {
+    const r = new Set(recordIds)
+    const a = new Set(attributeIds)
+    const out = new Map<string, Date>()
+    for (const v of this.valueRows) {
+      if (v.recordId === null || !r.has(v.recordId) || !a.has(v.attributeId)) continue
+      const at = v.activeUntil && v.activeUntil > v.activeFrom ? v.activeUntil : v.activeFrom
+      const k = `${v.recordId}|${v.attributeId}`
+      const was = out.get(k)
+      if (!was || at > was) out.set(k, at)
+    }
+    return out
+  }
+
+  async syncSources(): Promise<SyncSource[]> {
+    return [...this.sourceRows]
+      .sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1)))
+      .map(copySource)
+  }
+
+  async syncSource(kind: SyncSourceKind, listId: string | null): Promise<SyncSource | null> {
+    const s = this.sourceRows.find((x) => x.kind === kind && x.listId === listId)
+    return s ? copySource(s) : null
+  }
+
+  async putSyncSource(s: { kind: SyncSourceKind; listId: string | null; by: string | null; at: Date } & SyncSourcePatch): Promise<SyncSource> {
+    if ((s.kind === 'contacts') !== (s.listId === null)) throw new Error('A contacts source has no list; an email_list source has one.')
+    let row = this.sourceRows.find((x) => x.kind === s.kind && x.listId === s.listId)
+    if (!row) {
+      row = { id: randomUuid(), kind: s.kind, listId: s.listId, on: false, keepSyncing: true, cursor: null, lastRunAt: null, lastError: null, createdBy: s.by, createdAt: s.at, updatedAt: s.at }
+      this.sourceRows.push(row)
+    }
+    if (s.on !== undefined) row.on = s.on
+    if (s.keepSyncing !== undefined) row.keepSyncing = s.keepSyncing
+    if (s.cursor !== undefined) row.cursor = s.cursor ? { ...s.cursor } : null
+    if (s.lastRunAt !== undefined) row.lastRunAt = s.lastRunAt
+    if (s.lastError !== undefined) row.lastError = s.lastError
+    row.updatedAt = s.at
+    return copySource(row)
+  }
+
+  async syncLink(sourceKind: SyncLinkKind, sourceId: string): Promise<SyncLink | null> {
+    const l = this.linkRows.find((x) => x.sourceKind === sourceKind && x.sourceId === sourceId)
+    return l ? copyLink(l) : null
+  }
+
+  async addSyncLink(l: Omit<SyncLink, 'id'>): Promise<SyncLink> {
+    if (!this.recordRows.has(l.recordId)) throw new Error(`No record ${l.recordId}.`)
+    if ((l.sourceKind === 'contacts') !== (l.listId === null)) throw new Error('A contacts link has no list; an email link has one.')
+    if (this.linkRows.some((x) => x.sourceKind === l.sourceKind && x.sourceId === l.sourceId)) throw new Error(`The ${l.sourceKind === 'contacts' ? 'contact' : 'audience entry'} ${l.sourceId} is linked to a record already.`)
+    const row: SyncLink = { ...copyLink({ ...l, id: '' }), id: randomUuid() }
+    this.linkRows.push(row)
+    return copyLink(row)
+  }
+
+  async updateSyncLink(id: string, patch: { base?: SyncBase; syncedAt?: Date; lastError?: string | null }): Promise<void> {
+    const l = this.linkRows.find((x) => x.id === id)
+    if (!l) throw new Error(`No sync link ${id}.`)
+    if (patch.base !== undefined) l.base = structuredClone(patch.base)
+    if (patch.syncedAt !== undefined) l.syncedAt = patch.syncedAt
+    if (patch.lastError !== undefined) l.lastError = patch.lastError
+  }
+
+  async deleteSyncLink(id: string): Promise<boolean> {
+    const before = this.linkRows.length
+    this.linkRows = this.linkRows.filter((x) => x.id !== id)
+    return this.linkRows.length < before
+  }
+
+  async syncLinkCounts(): Promise<Map<string, number>> {
+    const records = new Map<string, Set<string>>()
+    for (const l of this.linkRows) {
+      const k = l.sourceKind === 'contacts' ? 'contacts' : `email:${l.listId}`
+      records.set(k, (records.get(k) ?? new Set()).add(l.recordId))
+    }
+    return new Map([...records].map(([k, ids]) => [k, ids.size]))
+  }
+
+  async syncLinkErrors(limit: number): Promise<SyncLink[]> {
+    return this.linkRows
+      .filter((l) => l.lastError !== null)
+      .sort((a, b) => b.syncedAt.getTime() - a.syncedAt.getTime() || (a.id < b.id ? -1 : 1))
+      .slice(0, limit)
+      .map(copyLink)
+  }
+
+  async syncPushQueue(attributeIds: readonly string[], limit: number): Promise<SyncLink[]> {
+    const a = new Set(attributeIds)
+    const changed = (l: SyncLink) =>
+      this.valueRows.some(
+        (v) =>
+          v.recordId === l.recordId &&
+          a.has(v.attributeId) &&
+          ((v.activeFrom > l.syncedAt && !(v.setBy.kind === 'sync' && v.setBy.id === 'contacts')) || (v.activeUntil !== null && v.activeUntil > l.syncedAt)),
+      )
+    return this.linkRows
+      .filter((l) => l.sourceKind === 'contacts' && changed(l))
+      .sort((x, y) => x.syncedAt.getTime() - y.syncedAt.getTime() || (x.id < y.id ? -1 : 1))
+      .slice(0, limit)
+      .map(copyLink)
+  }
 }
 
 const byFrom = (a: StoredValue, b: StoredValue) => a.activeFrom.getTime() - b.activeFrom.getTime() || Number(a.id) - Number(b.id)
 const copyValue = (v: StoredValue): StoredValue => ({ ...v, data: { ...v.data }, setBy: { ...v.setBy } })
 const copyList = (l: CrmList): CrmList => ({ ...l, sharedUserIds: [...l.sharedUserIds], sharedGroupIds: [...l.sharedGroupIds], createdBy: { ...l.createdBy } })
+const copySource = (s: SyncSource): SyncSource => ({ ...s, cursor: s.cursor ? { ...s.cursor } : null })
+const copyLink = (l: SyncLink): SyncLink => ({ ...l, base: structuredClone(l.base) })
 const copyView = (v: View): View => ({ ...v, filter: v.filter ? structuredClone(v.filter) : null, sorts: v.sorts.map((s) => ({ ...s })), columns: v.columns.map((c) => ({ ...c })) })
 
 function groupBy<T>(list: readonly T[], key: (x: T) => string): Map<string, T[]> {

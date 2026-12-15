@@ -81,11 +81,22 @@ export const CURRENCY = /^[A-Z]{3}$/
 
 // ── who set a value ───────────────────────────────────────────────────────────────────────────
 
-/** member: a person (also through their assistant); ai: an AI co-worker or agent; system: the CRM itself. */
-export const ACTOR_KINDS = ['member', 'ai', 'system'] as const
+/**
+ * member: a person (also through their assistant); ai: an AI co-worker or agent; system: the CRM itself;
+ * sync: the sync with Contacts (`id` 'contacts') or Email's audience (`id` 'email') — a person's edit
+ * made there, so it counts like a member's (write.ts: it may replace a member's value; the AI and the
+ * system never replace a member's or a sync's value).
+ */
+export const ACTOR_KINDS = ['member', 'ai', 'system', 'sync'] as const
 export type ActorKind = (typeof ACTOR_KINDS)[number]
 export type Actor = { kind: ActorKind; id: string | null }
 export const SYSTEM_ACTOR: Actor = { kind: 'system', id: null }
+/** The two sync actors (sync.ts). */
+export const SYNC_IDS = ['contacts', 'email'] as const
+export type SyncId = (typeof SYNC_IDS)[number]
+export const syncActor = (id: SyncId): Actor => ({ kind: 'sync', id })
+/** Whether a value set by this actor is a person's: a member's or a sync's (the AI and the system never overwrite it). */
+export const isPersonsEdit = (a: Actor): boolean => a.kind === 'member' || a.kind === 'sync'
 
 // ── schema rows ───────────────────────────────────────────────────────────────────────────────
 
@@ -267,6 +278,55 @@ export type FilterInput = { [key: string]: unknown }
 export const FILTER_OPS = ['$eq', '$in', '$not_empty', '$contains', '$starts_with', '$ends_with', '$lt', '$lte', '$gt', '$gte'] as const
 export type FilterOp = (typeof FILTER_OPS)[number]
 
+// ── sync with Contacts and Email's audience (sync.ts) ─────────────────────────────────────────
+
+/** A source an admin switches on: Contacts (one) or one of Email's contact lists. */
+export const SYNC_SOURCE_KINDS = ['contacts', 'email_list'] as const
+export type SyncSourceKind = (typeof SYNC_SOURCE_KINDS)[number]
+/** Where the cursor stands: the source's `updatedAt` and `id` of the last entry processed, kept verbatim. */
+export type SyncCursor = { updatedAt: string; id: string }
+
+export type SyncSource = {
+  id: string
+  kind: SyncSourceKind
+  /** email_list: the audience list's id; contacts: null. */
+  listId: string | null
+  on: boolean
+  /** false = a one-off import: once the pull catches up, the source switches itself off. */
+  keepSyncing: boolean
+  /** null = from the start (switching on resets it: the import). */
+  cursor: SyncCursor | null
+  lastRunAt: Date | null
+  lastError: string | null
+  createdBy: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+/** A link's source: a team-shared contact, or a person on one of Email's lists (one row per list). */
+export type SyncLinkKind = SyncId
+
+/** The CRM fields a sync touches (People attribute slugs). */
+export const SYNC_FIELDS = ['name', 'job_title', 'company', 'email_addresses', 'phone_numbers', 'linkedin'] as const
+export type SyncField = (typeof SYNC_FIELDS)[number]
+/** The last-synced value per field, as the CRM holds it (one-value fields: [] or [v]; several: the set). A field missing = never synced. */
+export type SyncBase = Partial<Record<SyncField, string[]>>
+
+export type SyncLink = {
+  id: string
+  sourceKind: SyncLinkKind
+  /** The contact's id, or the audience row's id. */
+  sourceId: string
+  /** email: the audience list it came from; contacts: null. */
+  listId: string | null
+  recordId: string
+  base: SyncBase
+  syncedAt: Date
+  lastError: string | null
+}
+
+export type SyncSourcePatch = { on?: boolean; keepSyncing?: boolean; cursor?: SyncCursor | null; lastRunAt?: Date | null; lastError?: string | null }
+
 // ── store ─────────────────────────────────────────────────────────────────────────────────────
 
 /** A standard object to seed (standard.ts), with its attributes by slug. */
@@ -421,6 +481,29 @@ export type CrmStore = {
 
   /** A member left: their personal views go, list shares drop them, current member values naming them end. */
   forgetMember(memberId: string, at: Date): Promise<void>
+
+  // sync with Contacts and Email's audience (sync.ts)
+  /** Per (record, attribute): when its values last changed — the latest `activeFrom` or `activeUntil` of any of them; key `${recordId}|${attributeId}`. */
+  lastChanges(recordIds: readonly string[], attributeIds: readonly string[]): Promise<Map<string, Date>>
+  syncSources(): Promise<SyncSource[]>
+  syncSource(kind: SyncSourceKind, listId: string | null): Promise<SyncSource | null>
+  /** Creates the source switched as asked, or changes it; `cursor` given (null too) replaces the cursor. */
+  putSyncSource(s: { kind: SyncSourceKind; listId: string | null; by: string | null; at: Date } & SyncSourcePatch): Promise<SyncSource>
+  syncLink(sourceKind: SyncLinkKind, sourceId: string): Promise<SyncLink | null>
+  /** Throws when the source is linked already (one link per contact or audience row). */
+  addSyncLink(l: Omit<SyncLink, 'id'>): Promise<SyncLink>
+  updateSyncLink(id: string, patch: { base?: SyncBase; syncedAt?: Date; lastError?: string | null }): Promise<void>
+  deleteSyncLink(id: string): Promise<boolean>
+  /** How many records each source links: key `contacts` or `email:<listId>`. */
+  syncLinkCounts(): Promise<Map<string, number>>
+  /** Links with an error, most recently synced first. */
+  syncLinkErrors(limit: number): Promise<SyncLink[]>
+  /**
+   * Contacts links whose record changed on one of these attributes after the link last synced: a value
+   * added after `syncedAt` by anyone but the Contacts sync itself, or a value ended after it (an end does
+   * not say who ended it). Least recently synced first.
+   */
+  syncPushQueue(attributeIds: readonly string[], limit: number): Promise<SyncLink[]>
 }
 
 /** A unique value (an email address, a domain) another record holds already. */
@@ -449,6 +532,7 @@ export const EMPTY_DATA: ValueData = {
 // ── tools and events ──────────────────────────────────────────────────────────────────────────
 
 export const CRM_READ_TOOLS = [
+  'crm.sync_status',
   'crm.objects_list',
   'crm.attributes_list',
   'crm.records_query',
@@ -483,6 +567,8 @@ export const CRM_WRITE_TOOLS = [
   'crm.note_edit',
   'crm.note_delete',
   'crm.import_csv',
+  'crm.sync_set',
+  'crm.sync_run_now',
 ] as const
 
 export const CRM_TOOL_NAMES = [...CRM_READ_TOOLS, ...CRM_WRITE_TOOLS] as const

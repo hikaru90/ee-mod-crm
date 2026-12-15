@@ -1,12 +1,13 @@
 import { z } from 'zod'
-import { organisationDomainOf } from 'eigen-sdk/official/hostname'
-import { addressHost, toolRefusal, type InteractionKeySummary, type InteractionSummaryKey, type ModulePrivacyView, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
+import { toolRefusal, type InteractionKeySummary, type InteractionSummaryKey, type ModulePrivacyView, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
 import { columnCount, parseCsv, toCsv, CSV_SEPARATORS } from './csv'
 import { displayNames, hydrate, namesFrom, type EntryWire, type Names, type RecordWire, type ValueWire } from './hydrate'
 import { compileFilter, compileQuery, compileSorts, opsFor, QueryError, sortable, QUERY_LIMIT_MAX, type QueryScope } from './query'
 import { IDENTITY_SLUGS, NAME_SLUG } from './standard'
+import { contactsError, ERRORS_SHOWN, runSyncPass, type SyncPorts } from './sync'
 import { isUuid, parseValue, rawList, type ParsedValue } from './values'
-import { planWrites, type WriteIo, type WriteOp, type WritePlan } from './write'
+import { linkCompany } from './company'
+import { planWrites, storeIo, type WriteOp, type WritePlan } from './write'
 import {
   ATTRIBUTE_TYPES,
   CARDINALITIES,
@@ -81,6 +82,8 @@ export type CrmDeps = {
   summaryOf: (keys: InteractionSummaryKey[], now: Date) => Promise<InteractionKeySummary[]>
   /** brain.entity_merge as the caller (admins), through the registry. */
   mergeBrainEntities: (ctx: ToolContext, fromId: string, intoId: string) => Promise<void>
+  /** Contacts' `contacts.sync` port and Email's audience (sync.ts). */
+  sync: SyncPorts
 }
 
 const ROLES = { roles: ['admin', 'member', 'agent'] }
@@ -185,11 +188,7 @@ async function visibleLists(c: Call, objectId?: string): Promise<CrmList[]> {
   return (await c.d.store.lists(objectId)).filter((l) => canSeeList(c, l, groups))
 }
 
-const io = (store: CrmStore): WriteIo => ({
-  current: async (t, attributeId) => (await store.currentValues('recordId' in t ? { recordIds: [t.recordId] } : { entryIds: [t.entryId] })).filter((v) => v.attributeId === attributeId),
-  attribute: (id) => store.attribute(id),
-  record: (id) => store.record(id),
-})
+const io = storeIo
 
 /** "a 'Lead source' → lead_source" (structure: ASCII letters and digits, `_` between). */
 export function slugify(title: string): string {
@@ -254,52 +253,6 @@ async function emitWrite(c: Call, object: CrmObject, recordId: string, attrs: re
   }
 }
 
-/**
- * A person with an email address at a company domain belongs to that company (structure: the
- * address's registrable domain, free mail excluded by the SDK's fixed list). When their `company` is
- * empty, the Company record holding that domain is found or created (by the system) and linked.
- */
-async function linkCompany(c: Call, person: CrmRecord, peopleAttrs: readonly Attribute[]): Promise<void> {
-  const email = peopleAttrs.find((a) => a.slug === IDENTITY_SLUGS.people)
-  const company = peopleAttrs.find((a) => a.slug === 'company' && a.type === 'relation')
-  if (!email || !company || company.archivedAt) return
-  const values = await c.d.store.currentValues({ recordIds: [person.id] })
-  if (values.some((v) => v.attributeId === company.id)) return
-  const domain = values
-    .filter((v) => v.attributeId === email.id)
-    .map((v) => organisationOf(v.data.text!))
-    .find((x): x is string => x !== null)
-  if (!domain) return
-  const companies = await c.d.store.object('companies')
-  if (!companies) return
-  const cattrs = await c.d.store.attributes({ objectId: companies.id })
-  const domainAttr = cattrs.find((a) => a.slug === IDENTITY_SLUGS.companies)
-  if (!domainAttr) return
-  let companyId = await c.d.store.recordByUnique(domainAttr.id, domain)
-  const system: Actor = { kind: 'system', id: null }
-  if (!companyId) {
-    const created = await c.d.store.createRecord({ objectId: companies.id, createdBy: system, at: c.at })
-    const plan = await planWrites({ recordId: created.id }, [{ attribute: domainAttr, mode: 'set', values: [{ data: { ...emptyData(), text: domain }, uniqueKey: domain }] }], system, io(c.d.store))
-    await c.d.store.applyChanges(plan.changes, system, c.at)
-    companyId = created.id
-    await c.d.emit('crm.record_created', { recordId: created.id, object: companies.slug, by: system, reason: 'domain_of_person', personId: person.id })
-  }
-  const plan = await planWrites({ recordId: person.id }, [{ attribute: company, mode: 'set', values: [{ data: { ...emptyData(), refRecordId: companyId }, uniqueKey: null }] }], system, io(c.d.store))
-  await c.d.store.applyChanges(plan.changes, system, c.at)
-}
-
-/** The organisation domain of an address: null for free mail, and for a host that is a public suffix itself (no organisation). */
-function organisationOf(address: string): string | null {
-  const host = addressHost(address)
-  try {
-    return organisationDomainOf(host)
-  } catch {
-    // normalizeDomain throws only when nothing registrable is left (a@co.uk): such an address names no company.
-    return null
-  }
-}
-
-const emptyData = () => ({ text: null, number: null, currency: null, date: null, bool: null, optionId: null, memberId: null, refRecordId: null })
 
 // ── wire: schema ──────────────────────────────────────────────────────────────────────────────
 
@@ -725,6 +678,18 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
 
   const membersInput = z.object({}).strict()
 
+  // ── sync ──
+  const syncStatusInput = z.object({}).strict()
+  const syncSetInput = z
+    .object({
+      source: z.enum(['contacts', 'email_list']).describe('contacts: the contacts shared with the whole team (two-way); email_list: one of Email’s contact lists (into the CRM only).'),
+      listId: id.optional().describe('email_list: the list’s id (crm.sync_status lists them).'),
+      on: z.boolean().describe('true switches it on and imports from the start; false switches it off (nothing is deleted).'),
+      keepSyncing: z.boolean().default(true).describe('false: a one-off import — the source switches itself off once everything is in.'),
+    })
+    .strict()
+  const syncRunInput = z.object({}).strict()
+
   // ── notes, import, export ──
   const noteAddInput = z.object({ recordId: id, title: z.string().trim().min(1).max(200).nullable().optional(), body: z.string().trim().min(1).max(100_000).describe('Markdown.') }).strict()
   const noteEditInput = z.object({ noteId: id, title: z.string().trim().min(1).max(200).nullable().optional(), body: z.string().trim().min(1).max(100_000).optional() }).strict()
@@ -807,7 +772,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     else await emitWrite(c, object, record.id, attrs, plan, null)
     if (created) for (const s of plan.statusChanges) if (s.to !== null) await emitWrite(c, object, record.id, attrs, { ...plan, changed: [], statusChanges: [s] }, null)
     const email = attrs.find((a) => a.slug === IDENTITY_SLUGS.people)
-    if (object.slug === 'people' && email && plan.changed.includes(email.id)) await linkCompany(c, record, attrs)
+    if (object.slug === 'people' && email && plan.changed.includes(email.id)) await linkCompany({ store: c.d.store, emit: c.d.emit, at: c.at }, record, attrs)
     // New addresses or domains: the background anchoring (anchor.ts) checks this record first.
     const identity = attrs.find((a) => (object.slug === 'people' && a.slug === IDENTITY_SLUGS.people) || (object.slug === 'companies' && a.slug === IDENTITY_SLUGS.companies))
     if (!created && identity && plan.changed.includes(identity.id)) await c.d.store.setAnchor(record.id, { brainEntityId: record.brainEntityId, checkedAt: null, error: null })
@@ -1469,6 +1434,102 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       await c.d.store.deleteNote(n.id)
       return { deleted: true, noteId: n.id }
     }),
+
+    // ── sync with Contacts and Email ────────────────────────────────────────────────────────
+    read(
+      'crm.sync_status',
+      'The CRM’s sync with Contacts and Email: the contacts source (the contacts shared with the whole team; two-way for name, organisation, title, email, phone and LinkedIn) and every Email contact list (into the CRM only), each with whether it is on, whether it keeps syncing or was a one-off import, when it last ran, its last error and how many records it links; whether Contacts and Email can be reached now; and up to 20 linked records whose last sync failed, with why. canManage: whether the caller (an admin) may switch sources and sync now.',
+      syncStatusInput,
+      async (c) => {
+        const [sources, counts, errors] = await Promise.all([c.d.store.syncSources(), c.d.store.syncLinkCounts(), c.d.store.syncLinkErrors(ERRORS_SHOWN)])
+        const wire = (kind: 'contacts' | 'email_list', listId: string | null) => {
+          const s = sources.find((x) => x.kind === kind && x.listId === listId)
+          return {
+            on: s?.on ?? false,
+            keepSyncing: s?.keepSyncing ?? true,
+            lastRunAt: s?.lastRunAt?.toISOString() ?? null,
+            lastError: s?.lastError ?? null,
+            linked: counts.get(kind === 'contacts' ? 'contacts' : `email:${listId}`) ?? 0,
+          }
+        }
+        let contactsUnavailable: string | null = null
+        try {
+          await c.d.sync.contacts()
+        } catch (err) {
+          contactsUnavailable = contactsError(err)
+        }
+        let lists: Array<{ id: string; name: string | null; contacts: number | null }> = []
+        let emailUnavailable: string | null = null
+        try {
+          lists = (await c.d.sync.audience().lists()).map((l) => ({ id: l.id, name: l.name, contacts: l.contacts }))
+        } catch (err) {
+          emailUnavailable = err instanceof Error ? err.message : String(err)
+        }
+        // A list switched on that Email no longer has still shows (name null), so it can be switched off.
+        for (const s of sources) if (s.kind === 'email_list' && s.listId && !lists.some((l) => l.id === s.listId)) lists.push({ id: s.listId, name: null, contacts: null })
+        const records = await c.d.store.records([...new Set(errors.map((e) => e.recordId))])
+        const shown = records.length ? await recordWires(c, records, new Set([NAME_SLUG])) : new Map<string, RecordWire>()
+        return {
+          canManage: c.admin,
+          contacts: { available: contactsUnavailable === null, unavailable: contactsUnavailable, ...wire('contacts', null) },
+          email: {
+            available: emailUnavailable === null,
+            unavailable: emailUnavailable,
+            lists: lists.map((l) => ({ listId: l.id, name: l.name, contacts: l.contacts, ...wire('email_list', l.id) })),
+          },
+          errors: errors.map((e) => ({
+            source: e.sourceKind,
+            sourceId: e.sourceId,
+            listId: e.listId,
+            recordId: e.recordId,
+            displayName: shown.get(e.recordId)?.displayName ?? null,
+            error: e.lastError,
+            syncedAt: e.syncedAt.toISOString(),
+          })),
+        }
+      },
+    ),
+    write(
+      'crm.sync_set',
+      'Switch a sync source on or off (admins). source contacts: the contacts shared with the whole team, two-way (name, organisation ↔ company, title, email, phone, LinkedIn; the last edit wins per field; private contacts never enter the CRM). source email_list with listId: one of Email’s contact lists, into the CRM only (addresses added, names taken; the CRM never rewrites what a subscriber entered). Switching on imports from the start; keepSyncing false makes it a one-off import that switches itself off when done. Switching off deletes nothing. The background sync runs every minute; crm.sync_run_now runs it now.',
+      'internal',
+      'Changed the CRM’s sync with Contacts or Email',
+      syncSetInput,
+      async (c, i: z.infer<typeof syncSetInput>) => {
+        if (!c.admin) throw toolRefusal('permission_denied', 'Only an admin switches the CRM’s sync with Contacts or Email.')
+        if (i.source === 'contacts' && i.listId !== undefined) throw toolRefusal('invalid_input', 'The contacts source has no listId.')
+        if (i.source === 'email_list' && i.listId === undefined) throw toolRefusal('invalid_input', 'Name the Email list: listId (crm.sync_status lists them).')
+        const listId = i.source === 'email_list' ? i.listId! : null
+        if (listId !== null && i.on) {
+          const lists = await c.d.sync.audience().lists()
+          if (!lists.some((l) => l.id === listId)) throw toolRefusal('data_not_found', `Email has no contact list ${listId} (crm.sync_status lists them).`)
+        }
+        const was = await c.d.store.syncSource(i.source, listId)
+        const starting = i.on && !was?.on
+        const s = await c.d.store.putSyncSource({
+          kind: i.source,
+          listId,
+          by: c.ctx.principal.id,
+          at: c.at,
+          on: i.on,
+          keepSyncing: i.keepSyncing,
+          // Switching on starts from the beginning: the import.
+          ...(starting ? { cursor: null, lastError: null } : {}),
+        })
+        return { source: s.kind, listId: s.listId, on: s.on, keepSyncing: s.keepSyncing, importing: starting }
+      },
+    ),
+    write(
+      'crm.sync_run_now',
+      'Run the CRM’s sync with Contacts and Email now (admins) instead of waiting for the background minute: each source that is on takes up to 200 changed entries, then up to 100 changed records go back to Contacts. Answers how many records were created, updated, linked and unlinked, how many contacts were updated, and how many entries failed (crm.sync_status says why).',
+      'internal',
+      'Ran the CRM’s sync with Contacts and Email',
+      syncRunInput,
+      async (c) => {
+        if (!c.admin) throw toolRefusal('permission_denied', 'Only an admin runs the CRM’s sync now.')
+        return runSyncPass({ store: c.d.store, now: c.d.now, emit: c.d.emit, planIncludes: c.d.planIncludes, ports: c.d.sync })
+      },
+    ),
 
     // ── import and export ───────────────────────────────────────────────────────────────────
     write(

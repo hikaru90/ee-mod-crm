@@ -5,6 +5,7 @@ import { bindTestHost, memoryInteractions, TestToolError } from 'eigen-sdk/offic
 import { crmManifest } from './manifest'
 import { InMemoryCrmStore } from './memory-store'
 import { seedStandard } from './seed'
+import { fakePorts, memoryAudience, type MemoryAudience } from './sync-fakes'
 import { createCrmTools, slugify, type CrmDeps } from './tools'
 import { CRM_READ_TOOLS, CRM_TOOL_NAMES, CRM_WRITE_TOOLS, type CrmEvent } from './types'
 
@@ -40,6 +41,7 @@ let plan: boolean
 let ledger: ReturnType<typeof memoryInteractions>
 let brainMerges: Array<[string, string, string]>
 let tools: Map<string, ToolDescriptor>
+let audience: MemoryAudience
 
 beforeEach(async () => {
   store = new InMemoryCrmStore()
@@ -69,6 +71,7 @@ beforeEach(async () => {
     },
     summaryOf: (keys, now) => ledger.summaryOf(keys, now),
     mergeBrainEntities: async (call, fromId, intoId) => void brainMerges.push([call.principal.id, fromId, intoId]),
+    sync: fakePorts(null, (audience = memoryAudience(() => NOW))),
   }
   tools = new Map(createCrmTools(async () => deps).map((t) => [t.name, t]))
 })
@@ -441,5 +444,52 @@ describe('member lifecycle and refusals by id', () => {
     await refused(run('crm.list_entry_remove', ANNA, { entryId: '7b0e2c1e-1111-4222-8333-944455556666' }), 'data_not_found')
     await refused(run('crm.records_query', ANNA, { object: 'people', list: 'x' }), 'invalid_input', /exactly one/)
     await refused(run('crm.records_query', ANNA, { object: 'people', filter: { strength: { $gt: 1 } } }), 'invalid_input', /computed/)
+  })
+})
+
+describe('sync with Contacts and Email', () => {
+  it('every member reads the status; only an admin switches a source or syncs now', async () => {
+    audience.addList({ id: 'l1', name: 'Newsletter', contacts: 0 })
+    const status = await run('crm.sync_status', ANNA, {})
+    expect(status).toMatchObject({
+      canManage: false,
+      contacts: { available: false, on: false, keepSyncing: true, lastRunAt: null, linked: 0 },
+      email: { available: true, lists: [{ listId: 'l1', name: 'Newsletter', on: false, linked: 0 }] },
+      errors: [],
+    })
+    expect(status.contacts.unavailable).toMatch(/Contacts is switched off/)
+    await refused(run('crm.sync_set', ANNA, { source: 'contacts', on: true }), 'permission_denied')
+    await refused(run('crm.sync_run_now', ANNA, {}), 'permission_denied')
+    await refused(run('crm.sync_set', COWORKER, { source: 'contacts', on: true }), 'permission_denied')
+    expect((await run('crm.sync_status', ADA, {})).canManage).toBe(true)
+  })
+
+  it('switching on imports from the start; keepSyncing false is a one-off; off deletes nothing; an Email list must exist', async () => {
+    audience.addList({ id: 'l1', name: 'Newsletter', contacts: 0 })
+    expect(await run('crm.sync_set', ADA, { source: 'contacts', on: true, keepSyncing: false })).toEqual({ source: 'contacts', listId: null, on: true, keepSyncing: false, importing: true })
+    await store.putSyncSource({ kind: 'contacts', listId: null, by: null, at: NOW, cursor: { updatedAt: '2026-12-15T11:00:00.000Z', id: 'c9' } })
+    expect(await run('crm.sync_set', ADA, { source: 'contacts', on: true })).toMatchObject({ importing: false, keepSyncing: true })
+    expect((await store.syncSource('contacts', null))!.cursor).toEqual({ updatedAt: '2026-12-15T11:00:00.000Z', id: 'c9' })
+    await run('crm.sync_set', ADA, { source: 'contacts', on: false })
+    expect(await run('crm.sync_set', ADA, { source: 'contacts', on: true })).toMatchObject({ importing: true })
+    expect((await store.syncSource('contacts', null))!.cursor).toBeNull()
+
+    await refused(run('crm.sync_set', ADA, { source: 'email_list', on: true }), 'invalid_input', /listId/)
+    await refused(run('crm.sync_set', ADA, { source: 'contacts', listId: 'l1', on: true }), 'invalid_input')
+    await refused(run('crm.sync_set', ADA, { source: 'email_list', listId: 'nope', on: true }), 'data_not_found')
+    expect(await run('crm.sync_set', ADA, { source: 'email_list', listId: 'l1', on: true })).toMatchObject({ source: 'email_list', listId: 'l1', on: true, importing: true })
+    expect((await run('crm.sync_status', ANNA, {})).email.lists).toMatchObject([{ listId: 'l1', on: true, keepSyncing: true }])
+  })
+
+  it('sync now runs one pass and answers its counts; without the plan it refuses like every write', async () => {
+    audience.addList({ id: 'l1', name: 'Newsletter', contacts: 0 })
+    audience.put({ id: 'm1', listId: 'l1', email: 'eve@gmail.com', firstName: 'Eve', lastName: null })
+    await run('crm.sync_set', ADA, { source: 'email_list', listId: 'l1', on: true })
+    expect(await run('crm.sync_run_now', ADA, {})).toEqual({ created: 1, updated: 0, pushed: 0, linked: 1, unlinked: 0, errors: 0 })
+    const status = await run('crm.sync_status', ANNA, {})
+    expect(status.email.lists[0]).toMatchObject({ linked: 1, lastRunAt: NOW.toISOString(), lastError: null })
+    plan = false
+    await refused(run('crm.sync_run_now', ADA, {}), 'plan_limit')
+    await refused(run('crm.sync_set', ADA, { source: 'contacts', on: true }), 'plan_limit')
   })
 })

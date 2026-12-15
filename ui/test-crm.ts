@@ -3,6 +3,7 @@ import { normalizeDomain } from 'eigen-sdk/official/hostname'
 import { bindTestHost, memoryInteractions, TestToolError } from 'eigen-sdk/official/test-kernel'
 import { InMemoryCrmStore } from '../memory-store'
 import { seedStandard } from '../seed'
+import { fakePorts, memoryAudience } from '../sync-fakes'
 import { createCrmTools, type CrmDeps } from '../tools'
 import type { MapContext, MapperWords } from './mapper'
 
@@ -60,6 +61,7 @@ export async function testCrm(): Promise<TestCrm> {
     },
     summaryOf: (keys, now) => ledger.summaryOf(keys, now),
     mergeBrainEntities: async () => {},
+    sync: fakePorts(null, memoryAudience(() => NOW)),
   }
   const tools = new Map(createCrmTools(async () => deps).map((t) => [t.name, t]))
   return {
