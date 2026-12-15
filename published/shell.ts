@@ -1,12 +1,16 @@
 // Published by the crm module (plan/phase-module-repos.md): its shell contribution — routes, icon,
 // blurb and events (contracts/sdk/official/shell.ts). Imports nothing; the SDK carries a byte copy in
 // contracts/sdk/official/published/crm/ (published.spec), and the core reads it from there.
-// No page yet: the kernel renders the CRM's table, board and record page over its tools (next step),
-// so routes and icon are null until then.
+// Its pages' load and actions only (/m/crm, a record, the fields); every action is a crm.* tool.
+// The icon (lucide `handshake`) is new to the core's SHELL_ICONS: it is added there and in
+// src/lib/shell/module-icon.ts together with this file's byte copy.
 export const shell = {
   module: 'crm',
-  routes: null,
-  icon: null,
+  routes: {
+    page: '/m/crm',
+    api: []
+  },
+  icon: 'handshake',
   blurb: 'People, companies and deals with your own fields, pipelines and saved views — kept current by who your team talks to.',
   events: {
     'crm.record_created': {

@@ -234,6 +234,8 @@ export type View = {
   /** board: the select/status attribute whose options are the columns (required); table: optional grouping. */
   groupBy: string | null
   columns: ViewColumn[]
+  /** board: a one-value number or currency attribute summed per column (Attio's column totals), or null. */
+  sumAttribute: string | null
   visibility: ViewVisibility
   /** Who made it (a personal view is theirs alone). */
   ownerId: string
@@ -287,7 +289,7 @@ export type StandardAttribute = {
   /** relation: the other object's slug and the inverse attribute's slug there. */
   relation?: { object: string; inverse: string }
 }
-export type StandardView = { object: string; title: string; kind: ViewKind; columns: string[]; groupBy?: string }
+export type StandardView = { object: string; title: string; kind: ViewKind; columns: string[]; groupBy?: string; sumAttribute?: string }
 
 export type NewAttribute = Omit<Attribute, 'id' | 'createdAt' | 'options' | 'archivedAt' | 'position'> & {
   options: Array<{ title: string; color: string | null }>
@@ -407,7 +409,7 @@ export type CrmStore = {
   views(owner: { objectId: string } | { listId: string }): Promise<View[]>
   view(id: string): Promise<View | null>
   addView(v: Omit<View, 'id' | 'position' | 'createdAt' | 'updatedAt'>, at: Date): Promise<View>
-  updateView(id: string, patch: Partial<Pick<View, 'title' | 'kind' | 'filter' | 'sorts' | 'groupBy' | 'columns' | 'visibility' | 'position'>>, at: Date): Promise<View>
+  updateView(id: string, patch: Partial<Pick<View, 'title' | 'kind' | 'filter' | 'sorts' | 'groupBy' | 'columns' | 'sumAttribute' | 'visibility' | 'position'>>, at: Date): Promise<View>
   deleteView(id: string): Promise<boolean>
 
   // notes
@@ -456,6 +458,7 @@ export const CRM_READ_TOOLS = [
   'crm.lists_list',
   'crm.views_list',
   'crm.notes_list',
+  'crm.members_list',
   'crm.export_csv',
 ] as const
 

@@ -6,8 +6,9 @@ version) and ships as a signed bundle that the core pins in its `modules.lock.js
 process. Apache-2.0.
 
 A CRM on Attio's model — objects, attributes, records, lists and views, with typed values that keep
-their history — over the company's own data. This repo is the engine and every `crm.*` tool; it has
-no pages: the kernel renders the table, board and record page over these tools.
+their history — over the company's own data. This repo is the engine, every `crm.*` tool, and the
+pages (`/m/crm`, a record, the fields), which draw the core's records UI (the kit's table, board,
+toolbar and record page) and are clients of the tools only.
 
 ## Design
 
@@ -22,7 +23,7 @@ no pages: the kernel renders the table, board and record page over these tools.
 | `list` | a process over records of one object | `object_id`, `slug` (unique), `title`, `visibility` (team / private), `shared_user_ids`, `shared_group_ids`, `created_by_kind/id` |
 | `list_entry` | a record in a list (once per list) | `list_id`, `record_id`, `created_by_kind/id` |
 | `value` | typed values with history | `attribute_id`, `record_id` xor `entry_id`, one of `text_value` / `number_value` (+ `currency_code`) / `date_value` / `bool_value` / `option_id` / `member_id` / `ref_record_id`, `unique_key`, `active_from`, `active_until` (null = current), `set_by_kind` (member / ai / system), `set_by_id` |
-| `view` | a saved table or board over an object or a list | `object_id` xor `list_id`, `title`, `kind`, `filter` (Attio JSON), `sorts`, `group_by`, `columns` (slug + width), `visibility` (shared / personal), `owner_id`, `position` |
+| `view` | a saved table or board over an object or a list | `object_id` xor `list_id`, `title`, `kind`, `filter` (Attio JSON), `sorts`, `group_by`, `columns` (slug + width), `sum_attribute` (a board's column totals, `0002_view_sum.sql`), `visibility` (shared / personal), `owner_id`, `position` |
 | `note` | markdown on a record | `record_id`, `title`, `body`, `created_by_*`, `updated_by_*` |
 
 Current values of a unique attribute are unique (`value_unique_current`: `attribute_id, unique_key`
@@ -83,9 +84,12 @@ attribute. Unchanged values stay as they are (their history and author too).
 - List visibility (Contacts' model, on the list): `team` (every member) or `private` (its creator,
   admins, and the people and member groups it is shared with). Records are company-wide, as in Attio.
   List settings and list attributes: its creator or an admin. Object attributes: admins.
-- Views: table or board (a board needs `groupBy`, a one-value select or status attribute), Attio
-  filter, sorts, columns with widths; `personal` (its owner only) or `shared` (everyone who sees the
-  list; only the owner or an admin changes who sees it or deletes it).
+- Views: table or board (a board needs `groupBy`, a one-value select or status attribute, and may sum a
+  one-value number or currency attribute per column: `sumAttribute`; the standard deals board sums the
+  value), Attio filter, sorts, columns with widths; `personal` (its owner only) or `shared` (everyone
+  who sees the list; only the owner or an admin changes who sees it or deletes it).
+- `crm.members_list`: the members a member attribute can name, with names as the viewer may see them
+  (the pickers; an agent writing a deal owner).
 
 ### Query (`query.ts` → `evaluate.ts` in memory, `sql.ts` in Postgres)
 
@@ -150,15 +154,40 @@ to them; there is no automation engine here.
 4. **The events in the core's catalog.** `published/shell.ts` declares the four events; the core needs
    its byte copy at `contracts/sdk/official/published/crm/shell.ts` (as every module's) before the emits
    are accepted.
-5. **An icon and a page.** `routes` and `icon` are null until the kernel renderer mounts the CRM.
+5. **The icon.** `published/shell.ts` names lucide `handshake`, which the core adds to `SHELL_ICONS`
+   and `src/lib/shell/module-icon.ts` with the byte copy (every other icon is another module's).
+6. **The page actions in the core's ui-parity map** (`src/lib/kernel/ui-parity.ts`): listed under Pages.
+7. **The records kit:** several-value email, phone, url and domain attributes are shown and edited as
+   one comma-separated text (the kit's email/phone/url hold one value); a value change has no timeline
+   kind (the record page lists them under "Changes" beside the timeline).
+
+## Pages
+
+`release.json` mounts `/m/crm` (`kind: page`); the sidebar entry is `published/shell.ts` `routes.page`.
+The pages draw the core's records UI (`eigen-sdk/official/ui`: `RecordsToolbar`, `RecordsTable`,
+`RecordsBoard`, `RecordPage`, `RecordTimeline`, `RecordLists`, `RelatedRecords`) and run one `crm.*`
+tool per action as the signed-in member (`ui/page-server.ts`); the browser calls the actions with one
+JSON `payload` field (`ui/client.ts`). `ui/mapper.ts` maps the tools onto the kit both ways (the kit's
+attribute id is the CRM slug; the kit's FilterClause / SortClause / ViewState ↔ the Attio filter and
+saved view; conditions the filter bar cannot show stay part of the view as written); `ui/activity.ts`
+builds the record's activity. Strings: `messages.ts` (en, de). The plan gate: a load whose reads refuse
+with `plan_limit` shows "The CRM is part of Professional" with the way to Settings → Members (where the
+plan lives); an action refused so shows the same, never a crash.
+
+| Route | What | Actions → tool |
+|---|---|---|
+| `/m/crm` (`?object=`, `?list=`, `?view=`) | Records (People, Companies, Deals) and Lists on the left, "New list"; the object's records or the list's entries with the saved views, filter/sort/fields, table or board, paging, edits in place, board moves, "New" (`c`), bulk add to list / remove from list / delete, CSV import (map each column, check, import) and export | `query` → `crm.records_query` (read), `searchRecords` → `crm.records_search` (read), `recordCreate` → `crm.record_create`, `recordUpdate` → `crm.record_update`, `entryUpdate` → `crm.list_entry_update`, `recordDelete` → `crm.record_delete`, `entryAdd` → `crm.list_entry_add`, `entryRemove` → `crm.list_entry_remove`, `viewCreate` → `crm.view_create`, `viewUpdate` → `crm.view_update`, `listCreate` → `crm.list_create`, `importCsv` → `crm.import_csv`, `exportCsv` → `crm.export_csv` (read) |
+| `/m/crm/<object>/<recordId>` | the record page: fields in place, highlights (last interaction, next meeting, touches in 30/90 days, strength as its band with the facts — "Strong · 12 touches in 90 days, last 3 days ago" —, who knows them best with their touches), Activity (notes and stage changes; every other value under Changes), Notes, Lists with the stage there and "Add to list", Related records, Delete | `recordUpdate` → `crm.record_update`, `recordDelete` → `crm.record_delete`, `entryAdd` → `crm.list_entry_add`, `searchRecords` → `crm.records_search` (read), `noteAdd` → `crm.note_add`, `noteEdit` → `crm.note_edit`, `noteDelete` → `crm.note_delete` |
+| `/m/crm/attributes` (`?object=`, `?list=`) | the fields of an object (admins) or a list (its creator, admins): add (any type, choices or stages, currency, relation with its other side), rename, require, archive/restore; choices and stages: add, rename, recolour, reorder, archive/restore | `attributeCreate` → `crm.attribute_create`, `attributeUpdate` → `crm.attribute_update`, `attributeArchive` → `crm.attribute_archive` |
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `release.json` | `id`, `version` (semver), `coreApi` (range), `mounts` (none) |
+| `release.json` | `id`, `version` (semver), `coreApi` (range), `mounts` (`/m/crm`, a page) |
 | `official.ts`, `manifest.ts`, `live.ts` | the module definition (tools, start: seed + anchoring tick, memberRemoved), its manifest, its wiring to the SDK context |
 | `tools.ts` | every `crm.*` registry tool and the plan gate |
+| `routes/`, `components/`, `ui/`, `messages.ts` | the pages (see Pages), their components, the mapper onto the kit, the page server and client helpers, the strings |
 | `types.ts` | the model, the store contract, tool and event names |
 | `standard.ts`, `seed.ts` | the standard objects, attributes and views, and seeding them |
 | `values.ts`, `write.ts` | typed values; how a write becomes value changes (member's value wins, two-sided relations) |

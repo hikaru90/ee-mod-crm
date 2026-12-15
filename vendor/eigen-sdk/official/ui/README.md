@@ -102,3 +102,21 @@ Component specs take browser doubles (the microphone) from `ui/test-doubles.ts`,
 | `checkUpdated`, `reloadPage`                   | `$lib/app-update/state.svelte` (client service `app.update` in an island) |
 | `AppUpdatedNotice`                             | `$lib/components/app-updated-notice.svelte`   |
 | `sideSwipe` (`ui/test-doubles.ts`, specs only) | `$lib/gestures/side-swipe-action` (the shell's gesture) |
+
+### Appended (records UI, plan/phase-crm.md C2; coreApi 1.6.0)
+
+The core's generic records UI, after Attio's table, board and record page. Presentational: a module maps
+its tools onto the view model and handles the callbacks; the kernel owns the look. The CRM is the first
+client; Contacts and Drive tables can follow. All from `$lib/components/records` (its `index.ts`).
+
+| export                                         | core source                                   |
+| ---------------------------------------------- | --------------------------------------------- |
+| `RecordsTable`                                 | `records/records-table.svelte` (sticky title column, type-aware cells, inline edit, resize/reorder/hide columns, header menu, row selection + bulk bar, load more, j/k/e/Enter/Esc) |
+| `RecordsBoard`                                 | `records/records-board.svelte` (kanban by a status attribute, count + sum per stage, drag to move/reorder, add per stage) |
+| `RecordsToolbar`                               | `records/records-toolbar.svelte` (view tabs, Table/Board, filter builder, sort, fields, save / save as new, "/" opens the filter) |
+| `RecordPage`, `RECORD_TABS`, `RecordTab`       | `records/record-page.svelte` (header + actions, highlights, tabs by snippet, Details panel with AI suggestions) |
+| `RecordTimeline`, `RecordFields`, `RecordHighlights`, `RecordLists`, `RelatedRecords` | `records/*.svelte` (the record page's parts, usable alone) |
+| `ValueDisplay`, `ValueEditor`, `EditPopover`, `OptionPicker`, `PickerOption`, `AttributeTypeIcon` | `records/editors/*`, `records/type-icon.svelte` (the shared per-type display and editors) |
+| view model types (`RecordAttribute`, `RecordRow`, `RecordValue`, `ValueOf`, `AttributeConfigs`, `ViewState`, `SavedView`, `ViewColumn`, `FilterClause`, `FilterOperator`, `FilterValue`, `SortClause`, `Stage`, `SelectOption`, `MemberRef`, `RecordRef`, `TimelineItem`, `AttributeSuggestion`, `RecordListEntry`, `RelatedGroup`, `SearchMembers`, `SearchRecords`, …) and `ATTRIBUTE_TYPES`, `FILTER_OPERATORS`, `RECORD_COLORS`, `TIMELINE_KINDS` | `records/types.ts` |
+| `OPERATORS_BY_TYPE`, `UNARY_OPERATORS`, `operandKind`, `newClause`, `withOperator`, `clauseIsComplete`, `matches`, `compareValues`, `applyView`, `sortBy`, `moveColumn`, `toggleColumn`, `resizeColumn`, `viewsDiffer` | `records/view.ts` (the filter/sort rules; the records query takes the same clauses) |
+| `formatCurrency`, `formatDate`, `operatorLabel`, `valueText`, `RECORD_TONE` | `records/format.ts` |

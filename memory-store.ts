@@ -431,7 +431,7 @@ export class InMemoryCrmStore implements CrmStore {
     return copyView(row)
   }
 
-  async updateView(id: string, patch: Partial<Pick<View, 'title' | 'kind' | 'filter' | 'sorts' | 'groupBy' | 'columns' | 'visibility' | 'position'>>, at: Date): Promise<View> {
+  async updateView(id: string, patch: Partial<Pick<View, 'title' | 'kind' | 'filter' | 'sorts' | 'groupBy' | 'columns' | 'sumAttribute' | 'visibility' | 'position'>>, at: Date): Promise<View> {
     const v = this.viewRows.find((x) => x.id === id)
     if (!v) throw new Error(`No view ${id}.`)
     Object.assign(v, structuredClone(Object.fromEntries(Object.entries(patch).filter(([, x]) => x !== undefined))), { updatedAt: at })

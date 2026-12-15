@@ -366,6 +366,28 @@ describe('views', () => {
     await refused(run('crm.view_delete', BEN, { viewId: v.view.id }), 'permission_denied')
     expect(await run('crm.view_delete', ANNA, { viewId: v.view.id })).toEqual({ deleted: true, viewId: v.view.id })
   })
+
+  it('a board sums a one-value number or currency attribute per column; the standard deals board sums the value', async () => {
+    const board = (await run('crm.views_list', ANNA, { object: 'deals' })).views.find((x: { title: string }) => x.title === 'Deals by stage')
+    expect(board).toMatchObject({ kind: 'board', groupBy: 'stage', sumAttribute: 'value' })
+    await refused(run('crm.view_create', ANNA, { object: 'deals', title: 'B', kind: 'board', groupBy: 'stage', sumAttribute: 'name' }), 'invalid_input', /sumAttribute/)
+    const v = await run('crm.view_create', ANNA, { object: 'deals', title: 'B', kind: 'board', groupBy: 'stage', sumAttribute: 'value' })
+    expect(v.view.sumAttribute).toBe('value')
+    expect((await run('crm.view_update', ANNA, { viewId: v.view.id, sumAttribute: null })).view.sumAttribute).toBeNull()
+    expect((await run('crm.view_update', ANNA, { viewId: v.view.id, title: 'B2' })).view).toMatchObject({ title: 'B2', sumAttribute: null })
+  })
+})
+
+describe('members', () => {
+  it('lists who a member attribute can name, with names as the viewer may see them', async () => {
+    expect((await run('crm.members_list', ADA, {})).members).toEqual([
+      { id: 'anna', name: 'Anna' },
+      { id: 'ben', name: 'Ben' },
+      { id: 'ada', name: 'Ada' },
+      { id: 'cw', name: 'Scout' },
+    ])
+    expect((await run('crm.members_list', ANNA, {})).members).toContainEqual({ id: 'ben', name: 'Hidden person' })
+  })
 })
 
 describe('notes', () => {

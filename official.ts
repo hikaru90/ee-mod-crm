@@ -1,7 +1,8 @@
 // The CRM as an official module: built by the core's scripts/module-build into modules-dist/crm/<version>/
 // and loaded by the core's module host. Its tables are its own (migrations/, schema mod_crm, reached
-// through ctx.data.db()). It imports only the SDK. It has no pages: the kernel renders its table, board
-// and record page over its tools. Its tick anchors records to the company brain (anchor.ts).
+// through ctx.data.db()). It imports only the SDK. Its pages (routes/: /m/crm, a record, the fields) draw
+// the core's records UI (the kit's table, board, toolbar and record page) and are clients of its tools
+// only (ui/page-server.ts). Its tick anchors records to the company brain (anchor.ts).
 import { defineOfficialModule, type OfficialModuleContext } from 'eigen-sdk/official'
 import { PgCrmStore } from './db-store'
 import { bindCrm, crmDeps, ensureSeeded, startAnchoring } from './live'

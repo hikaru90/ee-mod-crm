@@ -73,7 +73,7 @@ export const STANDARD_VIEWS: readonly StandardView[] = [
   { object: 'people', title: 'All people', kind: 'table', columns: ['name', 'email_addresses', 'company', 'job_title', 'last_interaction', 'strength', 'knows_best'] },
   { object: 'companies', title: 'All companies', kind: 'table', columns: ['name', 'domains', 'categories', 'team', 'last_interaction', 'strength'] },
   { object: 'deals', title: 'All deals', kind: 'table', columns: ['name', 'stage', 'owner', 'value', 'close_date', 'associated_company'] },
-  { object: 'deals', title: 'Deals by stage', kind: 'board', groupBy: 'stage', columns: ['name', 'value', 'owner', 'associated_company'] },
+  { object: 'deals', title: 'Deals by stage', kind: 'board', groupBy: 'stage', sumAttribute: 'value', columns: ['name', 'value', 'owner', 'associated_company'] },
 ]
 
 /** The attribute that names a record of an object, and the ones that key it (display name, search, anchoring). */

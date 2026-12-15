@@ -418,6 +418,7 @@ async function viewWire(c: Call, v: View, objects: Map<string, CrmObject>, lists
     sorts: v.sorts,
     groupBy: v.groupBy,
     columns: v.columns,
+    sumAttribute: v.sumAttribute,
     visibility: v.visibility,
     owner: { id: v.ownerId, name: v.ownerId === 'system' ? null : names.nameOf(v.ownerId) },
     position: v.position,
@@ -702,6 +703,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       sorts: z.array(sortInput).max(5).default([]),
       groupBy: z.string().min(1).nullable().optional().describe('board: the select/status attribute whose options are the columns (required for a board).'),
       columns: z.array(columnInput).max(200).optional().describe('Visible attributes in order; default: all.'),
+      sumAttribute: z.string().min(1).nullable().optional().describe('board: a one-value number or currency attribute summed per column (the column totals).'),
       visibility: z.enum(VIEW_VISIBILITIES).default('personal'),
     })
     .strict()
@@ -714,11 +716,14 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       sorts: z.array(sortInput).max(5).optional(),
       groupBy: z.string().min(1).nullable().optional(),
       columns: z.array(columnInput).max(200).optional(),
+      sumAttribute: z.string().min(1).nullable().optional(),
       visibility: z.enum(VIEW_VISIBILITIES).optional(),
       position: z.number().int().min(0).max(10_000).optional(),
     })
     .strict()
   const viewIdInput = z.object({ viewId: id }).strict()
+
+  const membersInput = z.object({}).strict()
 
   // ── notes, import, export ──
   const noteAddInput = z.object({ recordId: id, title: z.string().trim().min(1).max(200).nullable().optional(), body: z.string().trim().min(1).max(100_000).describe('Markdown.') }).strict()
@@ -812,7 +817,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     return { object: (await c.d.store.object(list.objectId))!, attrs: await c.d.store.attributes({ listId: list.id }) }
   }
 
-  async function validateView(c: Call, lens: { object: CrmObject; list: CrmList | null }, v: { kind: string; filter?: FilterInput | null; sorts?: SortSpec[]; groupBy?: string | null; columns?: Array<{ attribute: string }> }) {
+  async function validateView(c: Call, lens: { object: CrmObject; list: CrmList | null }, v: { kind: string; filter?: FilterInput | null; sorts?: SortSpec[]; groupBy?: string | null; columns?: Array<{ attribute: string }>; sumAttribute?: string | null }) {
     const scope = await scopeOf(c, { ...lens, view: null })
     await asInput(() => {
       if (v.filter) compileFilter(scope, v.filter)
@@ -824,6 +829,10 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       if (!g || !OPTION_TYPES.includes(g.type) || g.multi) throw toolRefusal('invalid_input', `groupBy names a one-value select or status attribute; "${v.groupBy}" is not one here.`)
     }
     if (v.kind === 'board' && !v.groupBy) throw toolRefusal('invalid_input', 'A board needs groupBy: the select or status attribute whose options are its columns.')
+    if (v.sumAttribute) {
+      const sum = all.find((a) => a.slug === v.sumAttribute)
+      if (!sum || (sum.type !== 'number' && sum.type !== 'currency') || sum.multi) throw toolRefusal('invalid_input', `sumAttribute names a one-value number or currency attribute; "${v.sumAttribute}" is not one here.`)
+    }
     const known = new Set([...all.map((a) => a.slug), ...computedWires(lens.object).map((s) => s.slug)])
     const unknown = (v.columns ?? []).map((col) => col.attribute).filter((s) => !known.has(s))
     if (unknown.length) throw toolRefusal('invalid_input', `No such columns here: ${unknown.join(', ')} (crm.attributes_list lists them).`)
@@ -907,7 +916,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     ),
     read(
       'crm.views_list',
-      'The saved views of an object or a list: the shared ones and your personal ones, in order — title, kind (table or board), filter, sorts, groupBy (a board’s columns), visible columns, visibility, owner, and whether you may edit or delete it. Run one with crm.records_query viewId.',
+      'The saved views of an object or a list: the shared ones and your personal ones, in order — title, kind (table or board), filter, sorts, groupBy (a board’s columns), visible columns, sumAttribute (a board’s column totals), visibility, owner, and whether you may edit or delete it. Run one with crm.records_query viewId.',
       viewsInput,
       async (c, i: z.infer<typeof viewsInput>) => {
         const t = await attributeTarget(c, i)
@@ -1269,10 +1278,10 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
             { objectId: null, listId: list.id, slug: stageSlug, title: 'Stage', type: 'status', multi: false, unique: false, required: false, standard: false, locked: false, config: {}, options: i.stages.map((t) => ({ title: t, color: null })) },
             c.at,
           )
-          await c.d.store.addView({ objectId: null, listId: list.id, title: 'Table', kind: 'table', filter: null, sorts: [], groupBy: null, columns: [nameColumn, { attribute: stageSlug, width: null }], visibility: 'shared', ownerId: owner }, c.at)
-          await c.d.store.addView({ objectId: null, listId: list.id, title: 'Board', kind: 'board', filter: null, sorts: [], groupBy: stageSlug, columns: [nameColumn], visibility: 'shared', ownerId: owner }, c.at)
+          await c.d.store.addView({ objectId: null, listId: list.id, title: 'Table', kind: 'table', filter: null, sorts: [], groupBy: null, columns: [nameColumn, { attribute: stageSlug, width: null }], sumAttribute: null, visibility: 'shared', ownerId: owner }, c.at)
+          await c.d.store.addView({ objectId: null, listId: list.id, title: 'Board', kind: 'board', filter: null, sorts: [], groupBy: stageSlug, columns: [nameColumn], sumAttribute: null, visibility: 'shared', ownerId: owner }, c.at)
         } else {
-          await c.d.store.addView({ objectId: null, listId: list.id, title: 'Table', kind: 'table', filter: null, sorts: [], groupBy: null, columns: [nameColumn], visibility: 'shared', ownerId: owner }, c.at)
+          await c.d.store.addView({ objectId: null, listId: list.id, title: 'Table', kind: 'table', filter: null, sorts: [], groupBy: null, columns: [nameColumn], sumAttribute: null, visibility: 'shared', ownerId: owner }, c.at)
         }
         const objects = new Map([[object.id, object]])
         return { list: await listWire(c, list, new Map(), objects) }
@@ -1368,16 +1377,16 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     // ── views ───────────────────────────────────────────────────────────────────────────────
     write(
       'crm.view_create',
-      'Save a view over an object or a list: title, kind (table or board; a board needs groupBy, a one-value select or status attribute), filter and sorts (as crm.records_query), visible columns in order (with widths), personal (default, only you) or shared (everyone who sees the list).',
+      'Save a view over an object or a list: title, kind (table or board; a board needs groupBy, a one-value select or status attribute), filter and sorts (as crm.records_query), visible columns in order (with widths), sumAttribute (a board’s column totals: a number or currency attribute), personal (default, only you) or shared (everyone who sees the list).',
       'internal',
       'Saved a CRM view',
       viewCreateInput,
       async (c, i: z.infer<typeof viewCreateInput>) => {
         const t = await attributeTarget(c, i)
         const columns: ViewColumn[] = i.columns ? i.columns.map((col) => ({ attribute: col.attribute, width: col.width ?? null })) : []
-        await validateView(c, t, { kind: i.kind, filter: i.filter, sorts: i.sorts, groupBy: i.groupBy ?? null, columns })
+        await validateView(c, t, { kind: i.kind, filter: i.filter, sorts: i.sorts, groupBy: i.groupBy ?? null, columns, sumAttribute: i.sumAttribute ?? null })
         const v = await c.d.store.addView(
-          { objectId: t.list ? null : t.object.id, listId: t.list?.id ?? null, title: i.title, kind: i.kind, filter: i.filter ?? null, sorts: i.sorts, groupBy: i.groupBy ?? null, columns, visibility: i.visibility, ownerId: c.ctx.principal.id },
+          { objectId: t.list ? null : t.object.id, listId: t.list?.id ?? null, title: i.title, kind: i.kind, filter: i.filter ?? null, sorts: i.sorts, groupBy: i.groupBy ?? null, columns, sumAttribute: i.sumAttribute ?? null, visibility: i.visibility, ownerId: c.ctx.principal.id },
           c.at,
         )
         return { view: await viewWire(c, v, new Map([[t.object.id, t.object]]), new Map(t.list ? [[t.list.id, t.list]] : [])) }
@@ -1385,7 +1394,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     ),
     write(
       'crm.view_update',
-      'Change a saved view: title, kind, filter (null clears), sorts, groupBy, columns, position, visibility. A personal view only its owner changes; a shared one everyone who sees it, but only its owner or an admin changes who sees it.',
+      'Change a saved view: title, kind, filter (null clears), sorts, groupBy, columns, sumAttribute (null clears), position, visibility. A personal view only its owner changes; a shared one everyone who sees it, but only its owner or an admin changes who sees it.',
       'internal',
       'Changed a CRM view',
       viewUpdateInput,
@@ -1396,9 +1405,9 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
         const list = v.listId ? await listOf(c, v.listId) : null
         const object = (await c.d.store.object(list?.objectId ?? v.objectId!))!
         const columns = i.columns?.map((col) => ({ attribute: col.attribute, width: col.width ?? null }))
-        const next = { kind: i.kind ?? v.kind, filter: i.filter === undefined ? v.filter : i.filter, sorts: i.sorts ?? v.sorts, groupBy: i.groupBy === undefined ? v.groupBy : i.groupBy, columns: columns ?? v.columns }
+        const next = { kind: i.kind ?? v.kind, filter: i.filter === undefined ? v.filter : i.filter, sorts: i.sorts ?? v.sorts, groupBy: i.groupBy === undefined ? v.groupBy : i.groupBy, columns: columns ?? v.columns, sumAttribute: i.sumAttribute === undefined ? v.sumAttribute : i.sumAttribute }
         await validateView(c, { object, list }, next)
-        const updated = await c.d.store.updateView(v.id, { title: i.title, kind: i.kind, filter: i.filter, sorts: i.sorts, groupBy: i.groupBy, columns, visibility: i.visibility, position: i.position }, c.at)
+        const updated = await c.d.store.updateView(v.id, { title: i.title, kind: i.kind, filter: i.filter, sorts: i.sorts, groupBy: i.groupBy, columns, sumAttribute: i.sumAttribute, visibility: i.visibility, position: i.position }, c.at)
         return { view: await viewWire(c, updated, new Map([[object.id, object]]), new Map(list ? [[list.id, list]] : [])) }
       },
     ),
@@ -1413,6 +1422,17 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
         if (v.ownerId !== c.ctx.principal.id && !c.admin) throw toolRefusal('permission_denied', 'Only the view’s owner or an admin deletes it.')
         await c.d.store.deleteView(v.id)
         return { deleted: true, viewId: v.id }
+      },
+    ),
+
+    // ── who may be named ────────────────────────────────────────────────────────────────────
+    read(
+      'crm.members_list',
+      'The company’s members (people and AI co-workers) a member attribute can name (a deal’s owner …), each with the id a value takes and the name as you may see it (privacy mode). For the member pickers of the table and record page, and for agents writing member values.',
+      membersInput,
+      async (c) => {
+        const names = await c.names()
+        return { members: (await c.d.people.members()).map((m) => ({ id: m.id, name: names.nameOf(m.id) ?? m.name })) }
       },
     ),
 

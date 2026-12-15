@@ -183,13 +183,14 @@ type ViewRow = {
   sorts: SortSpec[]
   group_by: string | null
   columns: ViewColumn[]
+  sum_attribute: string | null
   visibility: ViewVisibility
   owner_id: string
   position: number
   created_at: Date
   updated_at: Date
 }
-const VIEW_COLUMNS = 'id::text, object_id::text, list_id::text, title, kind, filter, sorts, group_by, columns, visibility, owner_id, position, created_at, updated_at'
+const VIEW_COLUMNS = 'id::text, object_id::text, list_id::text, title, kind, filter, sorts, group_by, columns, sum_attribute, visibility, owner_id, position, created_at, updated_at'
 const toView = (r: ViewRow): View => ({
   id: r.id,
   objectId: r.object_id,
@@ -200,6 +201,7 @@ const toView = (r: ViewRow): View => ({
   sorts: r.sorts,
   groupBy: r.group_by,
   columns: r.columns,
+  sumAttribute: r.sum_attribute,
   visibility: r.visibility,
   ownerId: r.owner_id,
   position: r.position,
@@ -621,16 +623,16 @@ export class PgCrmStore implements CrmStore {
   async addView(v: Omit<View, 'id' | 'position' | 'createdAt' | 'updatedAt'>, at: Date): Promise<View> {
     if ((v.objectId === null) === (v.listId === null)) throw new Error('A view is over an object or a list.')
     const [row] = await this.sql<ViewRow[]>`
-      INSERT INTO view (object_id, list_id, title, kind, filter, sorts, group_by, columns, visibility, owner_id, position, created_at, updated_at)
+      INSERT INTO view (object_id, list_id, title, kind, filter, sorts, group_by, columns, sum_attribute, visibility, owner_id, position, created_at, updated_at)
       VALUES (${v.objectId}::uuid, ${v.listId}::uuid, ${v.title}, ${v.kind}, ${v.filter ? this.sql.json(v.filter as unknown as postgres.JSONValue) : null},
-        ${this.sql.json(v.sorts as unknown as postgres.JSONValue)}, ${v.groupBy}, ${this.sql.json(v.columns as unknown as postgres.JSONValue)}, ${v.visibility}, ${v.ownerId},
+        ${this.sql.json(v.sorts as unknown as postgres.JSONValue)}, ${v.groupBy}, ${this.sql.json(v.columns as unknown as postgres.JSONValue)}, ${v.sumAttribute}, ${v.visibility}, ${v.ownerId},
         (SELECT coalesce(max(position) + 1, 0) FROM view WHERE object_id IS NOT DISTINCT FROM ${v.objectId}::uuid AND list_id IS NOT DISTINCT FROM ${v.listId}::uuid),
         ${at}, ${at})
-      RETURNING id::text, object_id::text, list_id::text, title, kind, filter, sorts, group_by, columns, visibility, owner_id, position, created_at, updated_at`
+      RETURNING id::text, object_id::text, list_id::text, title, kind, filter, sorts, group_by, columns, sum_attribute, visibility, owner_id, position, created_at, updated_at`
     return toView(row!)
   }
 
-  async updateView(id: string, patch: Partial<Pick<View, 'title' | 'kind' | 'filter' | 'sorts' | 'groupBy' | 'columns' | 'visibility' | 'position'>>, at: Date): Promise<View> {
+  async updateView(id: string, patch: Partial<Pick<View, 'title' | 'kind' | 'filter' | 'sorts' | 'groupBy' | 'columns' | 'sumAttribute' | 'visibility' | 'position'>>, at: Date): Promise<View> {
     const has = (k: keyof typeof patch) => patch[k] !== undefined
     const json = (v: unknown) => (v === undefined || v === null ? null : this.sql.json(v as postgres.JSONValue))
     const rows = await this.sql<ViewRow[]>`
@@ -641,11 +643,12 @@ export class PgCrmStore implements CrmStore {
         sorts = CASE WHEN ${has('sorts')} THEN ${json(patch.sorts)}::jsonb ELSE sorts END,
         group_by = CASE WHEN ${has('groupBy')} THEN ${patch.groupBy ?? null} ELSE group_by END,
         columns = CASE WHEN ${has('columns')} THEN ${json(patch.columns)}::jsonb ELSE columns END,
+        sum_attribute = CASE WHEN ${has('sumAttribute')} THEN ${patch.sumAttribute ?? null} ELSE sum_attribute END,
         visibility = CASE WHEN ${has('visibility')} THEN ${patch.visibility ?? null} ELSE visibility END,
         position = CASE WHEN ${has('position')} THEN ${patch.position ?? null}::int ELSE position END,
         updated_at = ${at}
       WHERE id = ${asUuid(id)}::uuid
-      RETURNING id::text, object_id::text, list_id::text, title, kind, filter, sorts, group_by, columns, visibility, owner_id, position, created_at, updated_at`
+      RETURNING id::text, object_id::text, list_id::text, title, kind, filter, sorts, group_by, columns, sum_attribute, visibility, owner_id, position, created_at, updated_at`
     if (!rows[0]) throw new Error(`No view ${id}.`)
     return toView(rows[0])
   }

@@ -82,6 +82,7 @@ export async function seedStandard(
         sorts: [],
         groupBy: v.groupBy ?? null,
         columns: v.columns.map((attribute) => ({ attribute, width: null })),
+        sumAttribute: v.sumAttribute ?? null,
         visibility: 'shared',
         ownerId: 'system',
       },
