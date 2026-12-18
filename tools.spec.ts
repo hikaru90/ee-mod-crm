@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { toolErrorCode, type ModulePrivacyView, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
 import { normalizeDomain } from 'eigen-sdk/official/hostname'
-import { bindTestHost, memoryInteractions, TestToolError } from 'eigen-sdk/official/test-kernel'
+import { bindTestHost, bindTestReaderLocale, memoryInteractions, TestToolError } from 'eigen-sdk/official/test-kernel'
 import { crmManifest } from './manifest'
 import { InMemoryCrmStore } from './memory-store'
 import { seedStandard } from './seed'
@@ -491,5 +491,24 @@ describe('sync with Contacts and Email', () => {
     plan = false
     await refused(run('crm.sync_run_now', ADA, {}), 'plan_limit')
     await refused(run('crm.sync_set', ADA, { source: 'contacts', on: true }), 'plan_limit')
+  })
+})
+
+describe('the caller’s language (coreApi 1.12.0)', () => {
+  afterEach(() => bindTestReaderLocale('en'))
+
+  it('a person reads a refusal in their own language; an agent in the company’s', async () => {
+    bindTestReaderLocale('en', { people: { anna: 'de' }, company: 'de' })
+    await expect(run('crm.record_get', ANNA, { recordId: 'not-a-uuid' })).rejects.toThrow('Kein Datensatz not-a-uuid.')
+    await expect(run('crm.record_get', BEN, { recordId: 'not-a-uuid' })).rejects.toThrow('No record not-a-uuid.')
+    await expect(run('crm.record_get', COWORKER, { recordId: 'not-a-uuid' })).rejects.toThrow('Kein Datensatz not-a-uuid.')
+  })
+
+  it('computed attributes are titled in the caller’s language', async () => {
+    bindTestReaderLocale('en', { people: { anna: 'de' } })
+    const de = await run('crm.attributes_list', ANNA, { object: 'people' })
+    expect(de.attributes.find((a: { slug: string }) => a.slug === 'strength').title).toBe('Stärke der Verbindung')
+    const en = await run('crm.attributes_list', BEN, { object: 'people' })
+    expect(en.attributes.find((a: { slug: string }) => a.slug === 'strength').title).toBe('Connection strength')
   })
 })

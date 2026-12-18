@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit'
 import { toolErrorCode } from 'eigen-sdk/official'
+import { crmMessages, type CrmMessageKey } from '../../../../../messages'
 import type { Actions, PageServerLoad } from 'eigen-sdk/official/ui/types'
 import { act, member, object, orGate, payload, run, text, texts } from '../../../../../ui/page-server'
 import type { AttributesWire, AttributeWire, HistoryWire, ListWire, MemberWire, NoteWire, RecordGetWire } from '../../../../../ui/wire'
@@ -11,8 +12,8 @@ import type { AttributesWire, AttributeWire, HistoryWire, ListWire, MemberWire, 
  * (crm.record_value_history). Every action is one crm.* tool run as the signed-in member.
  */
 
-export const load = (async ({ locals, params }) => {
-  const { ctx, admin } = await member(locals)
+export const load = (async ({ locals, params, request }) => {
+  const { ctx, admin, locale } = await member({ locals, request })
   const { recordId, object } = params
   const read = await orGate(async () => {
     let got: RecordGetWire
@@ -22,7 +23,7 @@ export const load = (async ({ locals, params }) => {
       if (toolErrorCode(err) === 'data_not_found') error(404, (err as Error).message)
       throw err
     }
-    if (got.record.object !== object) error(404, `No ${object} record ${recordId}.`)
+    if (got.record.object !== object) error(404, crmMessages.t('crm_err_no_record_of', locale, { object, id: recordId }))
     const [attributes, notes, members, lists] = await Promise.all([
       run<AttributesWire>(ctx, 'crm.attributes_list', { object }),
       run<{ notes: NoteWire[] }>(ctx, 'crm.notes_list', { recordId }),
@@ -56,13 +57,13 @@ export const load = (async ({ locals, params }) => {
   return { gate: null, admin, me: ctx.principal.id, crm: read.value }
 }) satisfies PageServerLoad<{ object: string; recordId: string }>
 
-type Event = { locals: Parameters<typeof member>[0]; request: Request }
+type Event = { locals: Parameters<typeof member>[0]['locals']; request: Request }
 
 const one =
-  <T>(action: string, attempted: string, tool: string, input: (p: Record<string, unknown>) => Record<string, unknown>) =>
+  <T>(action: string, attempted: CrmMessageKey, tool: string, input: (p: Record<string, unknown>) => Record<string, unknown>) =>
   async ({ locals, request }: Event) => {
-    const { ctx } = await member(locals)
-    const out = await act<T>(action, attempted, tool, input(await payload(request)), ctx)
+    const caller = await member({ locals, request })
+    const out = await act<T>(action, attempted, tool, input(await payload(request)), caller)
     return out.ok ? { action, ok: true as const, value: out.value } : out.failure
   }
 
@@ -78,28 +79,28 @@ function noteTitle(p: Record<string, unknown>): string | null | undefined {
 
 export const actions = {
   /** crm.record_update: a field edited in place, an AI-free edit by the member. */
-  recordUpdate: one('recordUpdate', 'Saving the change', 'crm.record_update', (p) => ({ recordId: text(p, 'recordId'), values: values(p) })),
+  recordUpdate: one('recordUpdate', 'crm_attempted_edit', 'crm.record_update', (p) => ({ recordId: text(p, 'recordId'), values: values(p) })),
   /** crm.record_delete: the record's "Delete". */
-  recordDelete: one('recordDelete', 'Deleting the record', 'crm.record_delete', (p) => ({ recordId: text(p, 'recordId') })),
+  recordDelete: one('recordDelete', 'crm_attempted_delete', 'crm.record_delete', (p) => ({ recordId: text(p, 'recordId') })),
   /** crm.list_entry_add: "Add to list". */
   entryAdd: async ({ locals, request }: Event) => {
-    const { ctx } = await member(locals)
+    const caller = await member({ locals, request })
     const p = await payload(request)
     const listId = text(p, 'listId')
     let added = 0
     for (const recordId of texts(p, 'recordIds')) {
-      const out = await act('entryAdd', 'Adding to the list', 'crm.list_entry_add', { listId, recordId }, ctx)
+      const out = await act('entryAdd', 'crm_attempted_add_to_list', 'crm.list_entry_add', { listId, recordId }, caller)
       if (!out.ok) return out.failure
       added++
     }
     return { action: 'entryAdd' as const, ok: true as const, value: { added } }
   },
   /** Finds records for a relation's picker (crm.records_search). */
-  searchRecords: one('searchRecords', 'Searching records', 'crm.records_search', (p) => ({ query: text(p, 'query'), objects: [text(p, 'object')], limit: 10 })),
+  searchRecords: one('searchRecords', 'crm_attempted_search', 'crm.records_search', (p) => ({ query: text(p, 'query'), objects: [text(p, 'object')], limit: 10 })),
   /** crm.note_add. */
-  noteAdd: one('noteAdd', 'Adding the note', 'crm.note_add', (p) => ({ recordId: text(p, 'recordId'), title: noteTitle(p) ?? null, body: text(p, 'body') })),
+  noteAdd: one('noteAdd', 'crm_attempted_note_add', 'crm.note_add', (p) => ({ recordId: text(p, 'recordId'), title: noteTitle(p) ?? null, body: text(p, 'body') })),
   /** crm.note_edit. */
-  noteEdit: one('noteEdit', 'Saving the note', 'crm.note_edit', (p) => ({ noteId: text(p, 'noteId'), title: noteTitle(p) ?? null, body: text(p, 'body') })),
+  noteEdit: one('noteEdit', 'crm_attempted_note_edit', 'crm.note_edit', (p) => ({ noteId: text(p, 'noteId'), title: noteTitle(p) ?? null, body: text(p, 'body') })),
   /** crm.note_delete. */
-  noteDelete: one('noteDelete', 'Deleting the note', 'crm.note_delete', (p) => ({ noteId: text(p, 'noteId') })),
+  noteDelete: one('noteDelete', 'crm_attempted_note_delete', 'crm.note_delete', (p) => ({ noteId: text(p, 'noteId') })),
 } satisfies Actions<{ object: string; recordId: string }>

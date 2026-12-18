@@ -75,7 +75,7 @@
           required
           autocomplete="off"
           spellcheck="false"
-          placeholder="yourcompany.com"
+          placeholder={m.domains_placeholder_domain()}
           class={inputClass}
           disabled={busy}
         />

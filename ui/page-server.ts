@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { error, fail, type ActionFailure } from '@sveltejs/kit'
-import { pageHost, toolErrorCode, type PageErrorReport, type RegistryCall } from 'eigen-sdk/official'
+import { pageHost, readerLocale, toolErrorCode, type Locale, type PageErrorReport, type RegistryCall } from 'eigen-sdk/official'
+import { crmMessages, type CrmMessageKey } from '../messages'
 import type { ModuleRequestEvent } from 'eigen-sdk/official/ui/types'
 
 /**
@@ -9,13 +10,16 @@ import type { ModuleRequestEvent } from 'eigen-sdk/official/ui/types'
  * the `ee` CLI, MCP and the agent do exactly what a click does.
  */
 
-export type Caller = { ctx: RegistryCall; admin: boolean }
+/** `locale`: the language the signed-in member reads (coreApi 1.12.0 readerLocale). */
+export type Caller = { ctx: RegistryCall; admin: boolean; locale: Locale }
 
-export async function member(locals: ModuleRequestEvent['locals']): Promise<Caller> {
-  if (!locals.user) error(401, 'Sign in to see the CRM.')
+export async function member(event: { locals: ModuleRequestEvent['locals']; request: Request }): Promise<Caller> {
+  const { locals } = event
+  const locale = await readerLocale(event)
+  if (!locals.user) error(401, crmMessages.t('crm_err_sign_in', locale))
   const m = await pageHost().member(locals.user.id)
-  if (!m) error(403, 'Only a member of this company sees its CRM.')
-  return { ctx: { principal: { id: m.id, kind: 'human', roles: m.roles }, requestId: randomUUID() }, admin: m.admin }
+  if (!m) error(403, crmMessages.t('crm_err_members_only', locale))
+  return { ctx: { principal: { id: m.id, kind: 'human', roles: m.roles }, requestId: randomUUID() }, admin: m.admin, locale }
 }
 
 export async function run<T>(ctx: RegistryCall, tool: string, input: Record<string, unknown>): Promise<T> {
@@ -47,12 +51,12 @@ export type ActionRefusal = PageErrorReport & { action: string }
 type Done<T> = { ok: true; value: T } | { ok: false; failure: ActionFailure<ActionRefusal> }
 
 /** An action's tool call: a refusal (its message says what to do) is shown; anything else is a crash. */
-export async function act<T>(action: string, attempted: string, tool: string, input: Record<string, unknown>, ctx: RegistryCall): Promise<Done<T>> {
+export async function act<T>(action: string, attempted: CrmMessageKey, tool: string, input: Record<string, unknown>, caller: Caller): Promise<Done<T>> {
   try {
-    return { ok: true, value: await run<T>(ctx, tool, input) }
+    return { ok: true, value: await run<T>(caller.ctx, tool, input) }
   } catch (err) {
     if (toolErrorCode(err) === null) throw err
-    const report = pageHost().errorReport(err, { attempted, tool, input, plain: () => (err as Error).message })
+    const report = pageHost().errorReport(err, { attempted: crmMessages.t(attempted, caller.locale), tool, input, plain: () => (err as Error).message })
     const refusal: ActionRefusal = { action, ...report }
     return { ok: false, failure: fail(400, refusal) }
   }

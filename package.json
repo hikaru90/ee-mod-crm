@@ -10,8 +10,9 @@
   "scripts": {
     "test": "vitest run",
     "check:imports": "node scripts/check-imports.mjs",
+    "check:i18n": "node vendor/eigen-sdk/i18n-scan/cli.ts",
     "check:types": "svelte-check --tsconfig ./tsconfig.json",
-    "gate": "npm run check:imports && npm run check:types && npm test"
+    "gate": "npm run check:imports && npm run check:i18n && npm run check:types && npm test"
   },
   "devDependencies": {
     "@lucide/svelte": "^1.60.0",

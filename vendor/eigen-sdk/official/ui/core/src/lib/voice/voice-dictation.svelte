@@ -9,12 +9,12 @@
   import { m } from '../paraglide/messages.js'
   import {
     DICTATION_MISSING_MESSAGE,
-    DICTATION_UNSUPPORTED_MESSAGE,
+    dictationUnsupportedMessage,
     type SpeechReadiness,
   } from './dictation-readiness'
   import { transcribeVoiceClip } from './transcribe-voice-clip'
   import { voiceFailureMessage } from './voice-failure-message'
-  import { STALE_MICROPHONE_NOTE } from './microphone'
+  import { staleMicrophoneNote } from './microphone'
   import {
     createVoiceMessageSession,
     formatVoiceTimer,
@@ -112,7 +112,7 @@
   const missingMessage = $derived(
     dictation?.ready === false ? DICTATION_MISSING_MESSAGE[dictation.missing] : null,
   )
-  const unavailable = $derived(missingMessage ?? (supported ? null : DICTATION_UNSUPPORTED_MESSAGE))
+  const unavailable = $derived(missingMessage ?? (supported ? null : dictationUnsupportedMessage()))
   const failure = $derived(view.phase === 'failed' ? view.failure : null)
   const showBar = $derived(notice !== null || phaseActive(view.phase))
 
@@ -174,8 +174,8 @@
     class="{iconButton} {className}"
     disabled={disabled || view.phase === 'starting'}
     aria-disabled={unavailable ? 'true' : undefined}
-    aria-label="Dictate"
-    title={unavailable ?? 'Dictate (speech to text)'}
+    aria-label={m.voice_dictate()}
+    title={unavailable ?? m.voice_dictate_title()}
     data-testid="{testid}-mic"
     onclick={startTap}
   >
@@ -189,7 +189,7 @@
   <div
     class="flex min-w-0 flex-1 items-center gap-2 {className}"
     role="group"
-    aria-label="Voice message"
+    aria-label={m.voice_message_group()}
     data-testid="{testid}-bar"
   >
     {#if notice}
@@ -203,8 +203,8 @@
         type="button"
         use:focusOnMount
         class={iconButton}
-        aria-label="Dismiss"
-        title="Dismiss"
+        aria-label={m.voice_dismiss()}
+        title={m.voice_dismiss()}
         data-testid="{testid}-discard"
         onclick={dismissNotice}
       >
@@ -214,8 +214,8 @@
       <button
         type="button"
         class={iconButton}
-        aria-label="Discard recording"
-        title="Discard recording"
+        aria-label={m.voice_discard_recording()}
+        title={m.voice_discard_recording()}
         data-testid="{testid}-discard"
         onclick={() => session?.discard()}
       >
@@ -225,9 +225,9 @@
         <span
           class="min-w-0 shrink truncate text-xs text-muted-foreground"
           role="status"
-          title={STALE_MICROPHONE_NOTE}
+          title={staleMicrophoneNote()}
           data-testid="{testid}-stale-mic"
-          >Chosen mic not found, using the default<span class="sr-only">. {STALE_MICROPHONE_NOTE}</span></span
+          >{m.voice_stale_microphone_short()}<span class="sr-only">. {staleMicrophoneNote()}</span></span
         >
       {/if}
       {@render waveform(false)}
@@ -238,7 +238,7 @@
       <span
         class="shrink-0 text-xs tabular-nums text-foreground"
         role="timer"
-        aria-label="Recording time"
+        aria-label={m.voice_recording_time()}
         data-testid="{testid}-timer"
         >{formatVoiceTimer(view.elapsedMs)}
         <span class="text-muted-foreground">/ {formatVoiceTimer(VOICE_MESSAGE_MAX_MS)}</span></span
@@ -247,8 +247,8 @@
         type="button"
         use:focusOnMount
         class="grid {box} shrink-0 cursor-pointer place-items-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
-        aria-label="Done — transcribe"
-        title="Done — transcribe"
+        aria-label={m.voice_done_transcribe()}
+        title={m.voice_done_transcribe()}
         data-testid="{testid}-send"
         onclick={() => void session?.send()}
       >
@@ -263,7 +263,7 @@
       >
         <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
         <span
-          >Transcribing… <span class="tabular-nums"
+          >{m.voice_transcribing()} <span class="tabular-nums"
             >{formatVoiceTimer(view.transcribingElapsedMs)}</span
           ></span
         >
@@ -272,8 +272,8 @@
       <button
         type="button"
         class={iconButton}
-        aria-label="Cancel transcription"
-        title="Cancel transcription"
+        aria-label={m.voice_cancel_transcription()}
+        title={m.voice_cancel_transcription()}
         data-testid="{testid}-cancel"
         onclick={() => session?.discard()}
       >
@@ -296,15 +296,15 @@
           onclick={() => void session?.retry()}
           >{failure.reason === 'interrupted' || failure.reason === 'recorder'
             ? m.voice_use_recording()
-            : 'Retry'}</button
+            : m.voice_retry()}</button
         >
       {/if}
       <button
         type="button"
         use:focusOnMount={!failure.retryable}
         class={iconButton}
-        aria-label={failure.retryable ? 'Discard recording' : 'Dismiss'}
-        title={failure.retryable ? 'Discard recording' : 'Dismiss'}
+        aria-label={failure.retryable ? m.voice_discard_recording() : m.voice_dismiss()}
+        title={failure.retryable ? m.voice_discard_recording() : m.voice_dismiss()}
         data-testid="{testid}-discard"
         onclick={() => session?.discard()}
       >

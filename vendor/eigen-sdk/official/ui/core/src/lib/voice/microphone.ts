@@ -16,6 +16,7 @@
  *   and the caller shows the person {@link STALE_MICROPHONE_NOTE} — visible, not silent.
  * No microphone at all, or permission denied, stays the browser's real error.
  */
+import { m } from '../paraglide/messages.js'
 import {
   deviceOptions,
   forget,
@@ -59,14 +60,17 @@ export type OpenedMicrophone = {
 /** The chosen device could not be opened: the browser's own errors for a missing / unmatched device. */
 const CHOSEN_GONE = new Set(['OverconstrainedError', 'NotFoundError'])
 
+/** The note in English (host surface); the dictation bar shows {@link staleMicrophoneNote}. */
 export const STALE_MICROPHONE_NOTE =
   "Your chosen microphone wasn't found, so the default microphone is recording. Choose another under Audio devices in the settings menu."
 
+/** {@link STALE_MICROPHONE_NOTE} in the reader's language. */
+export function staleMicrophoneNote(): string {
+  return m.voice_stale_microphone_note()
+}
+
 export function chosenMicrophoneMessage(label: string | null): string {
-  const where = 'Choose another under Audio devices in the settings menu.'
-  return label
-    ? `The chosen microphone (${label}) is not available. ${where}`
-    : `The chosen microphone could not be checked. ${where}`
+  return label ? m.voice_chosen_microphone_unavailable({ label }) : m.voice_chosen_microphone_unchecked()
 }
 
 export class ChosenMicrophoneUnavailable extends Error {
@@ -77,6 +81,17 @@ export class ChosenMicrophoneUnavailable extends Error {
     options?: ErrorOptions,
   ) {
     super(chosenMicrophoneMessage(label), options)
+  }
+}
+
+/**
+ * The stored choice failed with the browser's "not found" and the browser lists no microphone at
+ * all: not a chosen-device problem — there is nothing (visible to this page) to record from.
+ */
+export class NoMicrophoneListed extends Error {
+  override name = 'NoMicrophoneListed'
+  constructor(options?: ErrorOptions) {
+    super('The browser lists no microphone.', options)
   }
 }
 
@@ -121,10 +136,15 @@ export async function openMicrophone(deps: MicrophoneDeps): Promise<OpenedMicrop
         throw new ChosenMicrophoneUnavailable(renamed.label, { cause: renamedErr })
       }
     }
-    if (chosen || listed.length === 0) {
-      // Still there (busy, or it rejects the request), or nothing listed to judge by.
+    if (listed.length === 0) {
+      // The browser exposes no microphone at all: say that, not "the chosen one is unavailable".
       stop(defaultStream)
-      throw new ChosenMicrophoneUnavailable(chosen?.label ?? null, { cause: err })
+      throw new NoMicrophoneListed({ cause: err })
+    }
+    if (chosen) {
+      // Still there (busy, or it rejects the request).
+      stop(defaultStream)
+      throw new ChosenMicrophoneUnavailable(chosen.label, { cause: err })
     }
     console.warn('[voice] the chosen microphone is no longer listed; cleared, recording from the default', err)
     forget(deps.storage, 'audioinput')

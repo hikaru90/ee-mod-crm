@@ -106,7 +106,7 @@
       inputmode="email"
       autocomplete="off"
       class="min-w-40 flex-1 bg-transparent py-0.5 text-sm outline-none placeholder:text-muted-foreground"
-      placeholder={emails.length === 0 ? 'name@customer.com, …' : ''}
+      placeholder={emails.length === 0 ? m.event_guest_picker_placeholder() : ''}
       bind:value={draft}
       onkeydown={onKey}
     />

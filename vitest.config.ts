@@ -50,7 +50,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: 'unit', include: ['**/*.spec.ts'], exclude: [...exclude, '**/*.svelte.spec.ts'], environment: 'node' },
+        test: { name: 'unit', include: ['**/*.spec.ts'], exclude: [...exclude, '**/*.svelte.spec.ts'], environment: 'node', setupFiles: ['./vitest.unit-setup.ts'] },
       },
       {
         extends: true,

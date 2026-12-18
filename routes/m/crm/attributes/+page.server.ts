@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit'
 import type { Actions, PageServerLoad } from 'eigen-sdk/official/ui/types'
+import { crmMessages } from '../../../../messages'
 import { act, field, lines, member, orGate, run } from '../../../../ui/page-server'
 import type { AttributesWire, ListWire, ObjectWire } from '../../../../ui/wire'
 
@@ -10,14 +11,14 @@ import type { AttributesWire, ListWire, ObjectWire } from '../../../../ui/wire'
  * archive. Every form is one crm.attribute_* tool run as the signed-in member.
  */
 
-export const load = (async ({ locals, url }) => {
-  const { ctx, admin } = await member(locals)
+export const load = (async ({ locals, url, request }) => {
+  const { ctx, admin, locale } = await member({ locals, request })
   const read = await orGate(async () => {
     const [objects, lists] = await Promise.all([run<{ objects: ObjectWire[] }>(ctx, 'crm.objects_list', {}), run<{ lists: ListWire[] }>(ctx, 'crm.lists_list', {})])
     const listParam = url.searchParams.get('list')
-    const list = listParam === null ? null : (lists.lists.find((l) => l.slug === listParam || l.id === listParam) ?? error(404, `No list "${listParam}" you can see.`))
+    const list = listParam === null ? null : (lists.lists.find((l) => l.slug === listParam || l.id === listParam) ?? error(404, crmMessages.t('crm_err_no_list_page', locale, { list: listParam })))
     const objectSlug = list?.object ?? url.searchParams.get('object') ?? 'people'
-    if (!objects.objects.some((o) => o.slug === objectSlug)) error(404, `No object "${objectSlug}" in the CRM.`)
+    if (!objects.objects.some((o) => o.slug === objectSlug)) error(404, crmMessages.t('crm_err_no_object_page', locale, { slug: objectSlug }))
     const attributes = await run<AttributesWire>(ctx, 'crm.attributes_list', list ? { list: list.slug, includeArchived: true } : { object: objectSlug, includeArchived: true })
     // A list's page shows the list's own attributes; its object's are on the object's page.
     const own = attributes.attributes.filter((a) => !a.computed && (list ? a.on === 'entry' : a.on === 'record'))
@@ -27,7 +28,7 @@ export const load = (async ({ locals, url }) => {
   return { gate: null, crm: read.value }
 }) satisfies PageServerLoad
 
-type Event = { locals: Parameters<typeof member>[0]; request: Request }
+type Event = { locals: Parameters<typeof member>[0]['locals']; request: Request }
 const ok = <A extends string>(action: A) => ({ action, ok: true as const })
 
 const CARDINALITIES = ['one_to_one', 'one_to_many', 'many_to_one', 'many_to_many'] as const
@@ -35,7 +36,7 @@ const CARDINALITIES = ['one_to_one', 'one_to_many', 'many_to_one', 'many_to_many
 export const actions = {
   /** crm.attribute_create: a new field (with its choices or stages, its currency, or its relation). */
   attributeCreate: async ({ locals, request }: Event) => {
-    const { ctx } = await member(locals)
+    const caller = await member({ locals, request })
     const f = await request.formData()
     const type = field(f, 'type')
     const target = field(f, 'list') ? { list: field(f, 'list') } : { object: field(f, 'object') }
@@ -59,12 +60,12 @@ export const actions = {
           }
         : {}),
     }
-    const out = await act('attributeCreate', 'Adding the field', 'crm.attribute_create', input, ctx)
+    const out = await act('attributeCreate', 'crm_attempted_field_create', 'crm.attribute_create', input, caller)
     return out.ok ? ok('attributeCreate') : out.failure
   },
   /** crm.attribute_update: the title and "required", and the choices or stages (add, rename, recolour, reorder, archive, restore). */
   attributeUpdate: async ({ locals, request }: Event) => {
-    const { ctx } = await member(locals)
+    const caller = await member({ locals, request })
     const f = await request.formData()
     const attributeId = field(f, 'attributeId')
     const optionId = field(f, 'optionId')
@@ -101,14 +102,14 @@ export const actions = {
       default:
         error(400, `The CRM page sent the unknown change "${op}".`)
     }
-    const out = await act('attributeUpdate', 'Changing the field', 'crm.attribute_update', { attributeId, ...change }, ctx)
+    const out = await act('attributeUpdate', 'crm_attempted_field_update', 'crm.attribute_update', { attributeId, ...change }, caller)
     return out.ok ? ok('attributeUpdate') : out.failure
   },
   /** crm.attribute_archive: archive (hidden, values kept) or restore a field. */
   attributeArchive: async ({ locals, request }: Event) => {
-    const { ctx } = await member(locals)
+    const caller = await member({ locals, request })
     const f = await request.formData()
-    const out = await act('attributeArchive', 'Archiving the field', 'crm.attribute_archive', { attributeId: field(f, 'attributeId'), archived: field(f, 'archived') === 'true' }, ctx)
+    const out = await act('attributeArchive', 'crm_attempted_field_archive', 'crm.attribute_archive', { attributeId: field(f, 'attributeId'), archived: field(f, 'archived') === 'true' }, caller)
     return out.ok ? ok('attributeArchive') : out.failure
   },
 } satisfies Actions

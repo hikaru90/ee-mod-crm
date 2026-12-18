@@ -1,8 +1,6 @@
-// Published by the trace-hub module (plan/phase-module-repos.md R5): the Tier A wire format a box's
-// traces exporter sends to /api/hub/traces (plan/traces-phone-home.md §2). Imports nothing; the SDK
-// carries a byte copy in contracts/sdk/official/published/trace-hub/ (published.spec) and builds the
-// strict schema both ends parse with from it (contracts/sdk/official/trace-wire.ts). The closed sets
-// that are the core's vocabulary (run kinds, error codes, log contexts) are handed in by the host.
+// The closed sets a span is built from (once trace-hub's published wire; trace-hub is gone, traces stay
+// private, plan hubs-to-cloud.md D1). Imports nothing; the schema is contracts/sdk/official/trace-wire.ts.
+// The closed sets that are the core's vocabulary (run kinds, error codes, log contexts) are handed in by the host.
 
 /** What a span is about. */
 export const SPAN_KINDS = ['run', 'llm_call', 'tool_call', 'job', 'upgrade', 'module_run'] as const

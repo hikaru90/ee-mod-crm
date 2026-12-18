@@ -1,10 +1,13 @@
 <script lang="ts" module>
   // In a .ts file so a plain TypeScript import (the SDK's UI kit) reaches it; re-exported for Svelte importers.
   export { stackWidth } from './stack-width'
+  import { m } from '../paraglide/messages.js'
 
   /** "Anna", "Anna and Ben", "Anna, Ben and Cara". */
   const joined = (names: string[]) =>
-    names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+    names.length <= 1
+      ? (names[0] ?? '')
+      : m.presence_stack_names_and({ names: names.slice(0, -1).join(', '), last: names[names.length - 1]! })
 </script>
 
 <script lang="ts">
@@ -53,7 +56,9 @@
   const named = (p: PresencePerson, label: string) => (told(p) ? `${label} (${presenceLabel(p.presence, now)})` : label)
   const name = $derived(
     onItem
-      ? `${joined(people.map((p) => named(p, p.name)))} ${people.length === 1 ? 'has' : 'have'} this open`
+      ? people.length === 1
+        ? m.presence_stack_has_open({ names: joined(people.map((p) => named(p, p.name))) })
+        : m.presence_stack_have_open({ names: joined(people.map((p) => named(p, p.name))) })
       : `${title}: ${people.map((p) => named(p, p.label)).join(', ')}`,
   )
   const placeOf = (p: PresencePerson) => (onItem ? null : p.place)

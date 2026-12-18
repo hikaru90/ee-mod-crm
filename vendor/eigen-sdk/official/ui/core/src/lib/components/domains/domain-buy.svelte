@@ -204,7 +204,7 @@
           required
           autocomplete="off"
           spellcheck="false"
-          placeholder="yourcompany"
+          placeholder={m.domains_placeholder_name()}
           class={inputClass}
           disabled={searching}
         />

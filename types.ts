@@ -59,14 +59,14 @@ export type ComputedType = (typeof COMPUTED_TYPES)[number]
  * core and cannot be joined: README "Gaps").
  */
 export const SYSTEM_ATTRIBUTES = [
-  { slug: 'created_at', title: 'Created', type: 'timestamp', ledger: false },
-  { slug: 'last_interaction', title: 'Last interaction', type: 'timestamp', ledger: true },
-  { slug: 'next_meeting', title: 'Next meeting', type: 'timestamp', ledger: true },
-  { slug: 'interactions_30d', title: 'Interactions (30 days)', type: 'number', ledger: true },
-  { slug: 'interactions_90d', title: 'Interactions (90 days)', type: 'number', ledger: true },
-  { slug: 'strength', title: 'Connection strength', type: 'strength', ledger: true },
-  { slug: 'knows_best', title: 'Who knows them best', type: 'knows_best', ledger: true },
-] as const satisfies ReadonlyArray<{ slug: string; title: string; type: ComputedType; ledger: boolean }>
+  { slug: 'created_at', titleKey: 'crm_system_created_at', type: 'timestamp', ledger: false },
+  { slug: 'last_interaction', titleKey: 'crm_system_last_interaction', type: 'timestamp', ledger: true },
+  { slug: 'next_meeting', titleKey: 'crm_system_next_meeting', type: 'timestamp', ledger: true },
+  { slug: 'interactions_30d', titleKey: 'crm_system_interactions_30d', type: 'number', ledger: true },
+  { slug: 'interactions_90d', titleKey: 'crm_system_interactions_90d', type: 'number', ledger: true },
+  { slug: 'strength', titleKey: 'crm_system_strength', type: 'strength', ledger: true },
+  { slug: 'knows_best', titleKey: 'crm_system_knows_best', type: 'knows_best', ledger: true },
+] as const satisfies ReadonlyArray<{ slug: string; titleKey: `crm_system_${string}`; type: ComputedType; ledger: boolean }>
 export type SystemAttributeSlug = (typeof SYSTEM_ATTRIBUTES)[number]['slug']
 export const SYSTEM_SLUGS: ReadonlySet<string> = new Set(SYSTEM_ATTRIBUTES.map((a) => a.slug))
 /** Objects whose records have addresses in the ledger (computed ledger attributes apply). */

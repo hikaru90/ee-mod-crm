@@ -28,7 +28,7 @@ export type {
   ContactsVocabulary,
   ContactVocabularyEntry,
 } from './published/contacts/ports'
-export type { ContributeInstallIdentity, ContributeInstallKey, InstallTraceHub } from './published/contribute/ports'
+export type { ContributeInstallIdentity, ContributeInstallKey } from './published/contribute/ports'
 // Appended (calendar on the SDK): the types of calendar's ports.
 export type {
   CalendarActiveBookingPage,

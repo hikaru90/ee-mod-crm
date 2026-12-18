@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { toolRefusal, type InteractionKeySummary, type InteractionSummaryKey, type ModulePrivacyView, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
+import { toolLocale, toolRefusal, type InteractionKeySummary, type Locale, type InteractionSummaryKey, type ModulePrivacyView, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
 import { columnCount, parseCsv, toCsv, CSV_SEPARATORS } from './csv'
 import { displayNames, hydrate, namesFrom, type EntryWire, type Names, type RecordWire, type ValueWire } from './hydrate'
 import { compileFilter, compileQuery, compileSorts, opsFor, QueryError, sortable, QUERY_LIMIT_MAX, type QueryScope } from './query'
@@ -7,6 +7,7 @@ import { IDENTITY_SLUGS, NAME_SLUG } from './standard'
 import { contactsError, ERRORS_SHOWN, runSyncPass, type SyncPorts } from './sync'
 import { isUuid, parseValue, rawList, type ParsedValue } from './values'
 import { linkCompany } from './company'
+import { crmMessages, type CrmMessageKey } from './messages'
 import { planWrites, storeIo, type WriteOp, type WritePlan } from './write'
 import {
   ATTRIBUTE_TYPES,
@@ -146,6 +147,11 @@ async function gate(c: Call, kind: 'read' | 'write'): Promise<void> {
   await c.d.assertPlan()
 }
 
+/** A refusal in the caller's language (coreApi 1.12.0 toolLocale): a person reads their own, agents and the CLI the company's. */
+async function refuse(c: { ctx: ToolContext }, code: Parameters<typeof toolRefusal>[0], key: CrmMessageKey, params?: Record<string, string | number>): Promise<Error> {
+  return toolRefusal(code, crmMessages.t(key, await toolLocale(c.ctx), params))
+}
+
 /** Domain validation (values.ts, query.ts, write.ts) as a refusal the caller can act on. */
 async function asInput<T>(run: () => Promise<T> | T): Promise<T> {
   try {
@@ -157,15 +163,15 @@ async function asInput<T>(run: () => Promise<T> | T): Promise<T> {
   }
 }
 
-async function objectOf(d: CrmDeps, slug: string): Promise<CrmObject> {
-  const o = await d.store.object(slug)
-  if (!o) throw toolRefusal('data_not_found', `No object "${slug}" (crm.objects_list lists them).`)
+async function objectOf(c: Call, slug: string): Promise<CrmObject> {
+  const o = await c.d.store.object(slug)
+  if (!o) throw await refuse(c, 'data_not_found', 'crm_err_no_object', { slug })
   return o
 }
 
-async function recordOf(d: CrmDeps, id: string): Promise<CrmRecord> {
-  const r = isUuid(id) ? await d.store.record(id) : null
-  if (!r) throw toolRefusal('data_not_found', `No record ${id}.`)
+async function recordOf(c: Call, id: string): Promise<CrmRecord> {
+  const r = isUuid(id) ? await c.d.store.record(id) : null
+  if (!r) throw await refuse(c, 'data_not_found', 'crm_err_no_record', { id })
   return r
 }
 
@@ -179,7 +185,7 @@ const canManageList = (c: Call, l: CrmList) => c.admin || l.createdBy.id === c.c
 
 async function listOf(c: Call, idOrSlug: string): Promise<CrmList> {
   const l = await c.d.store.list(idOrSlug)
-  if (!l || !canSeeList(c, l, await c.groupsOfViewer())) throw toolRefusal('data_not_found', `No list "${idOrSlug}" you can see (crm.lists_list lists them).`)
+  if (!l || !canSeeList(c, l, await c.groupsOfViewer())) throw await refuse(c, 'data_not_found', 'crm_err_no_list', { list: idOrSlug })
   return l
 }
 
@@ -213,9 +219,9 @@ async function opsOf(c: Call, attrs: readonly Attribute[], input: ValuesInput): 
   const ops: WriteOp[] = []
   for (const [mode, map] of [['set', input.values], ['add', input.add], ['remove', input.remove]] as const) {
     for (const [slug, raw] of Object.entries(map ?? {})) {
-      if (SYSTEM_SLUGS.has(slug)) throw new Error(`${slug} is computed; it cannot be written.`)
+      if (SYSTEM_SLUGS.has(slug)) throw await refuse(c, 'invalid_input', 'crm_err_computed_write', { slug })
       const a = attrs.find((x) => x.slug === slug)
-      if (!a) throw new Error(`No attribute "${slug}" here (crm.attributes_list lists them).`)
+      if (!a) throw await refuse(c, 'invalid_input', 'crm_err_no_attribute_here', { slug })
       const values: ParsedValue[] = rawList(a, raw).map((v) => parseValue(a, v, { isMember: (id) => members.has(id) }))
       ops.push({ attribute: a, mode, values })
     }
@@ -294,11 +300,11 @@ async function attributeWire(d: CrmDeps, a: Attribute, on: 'record' | 'entry') {
   }
 }
 
-function computedWires(object: CrmObject) {
+function computedWires(object: CrmObject, locale: Locale) {
   return SYSTEM_ATTRIBUTES.filter((s) => !s.ledger || LEDGER_OBJECTS.has(object.slug)).map((s, i) => ({
     id: `system:${s.slug}`,
     slug: s.slug,
-    title: s.title,
+    title: crmMessages.t(s.titleKey, locale),
     type: s.type as string,
     on: 'record' as const,
     computed: true,
@@ -420,7 +426,7 @@ type Lens = { object: CrmObject; list: CrmList | null; view: View | null }
 
 async function lensOf(c: Call, i: { object?: string; list?: string; viewId?: string }): Promise<Lens> {
   const given = [i.object, i.list, i.viewId].filter((x) => x !== undefined).length
-  if (given !== 1) throw toolRefusal('invalid_input', 'Name exactly one of object, list or viewId.')
+  if (given !== 1) throw await refuse(c, 'invalid_input', 'crm_err_one_lens')
   if (i.viewId) {
     const v = await viewOf(c, i.viewId)
     if (v.listId) {
@@ -433,7 +439,7 @@ async function lensOf(c: Call, i: { object?: string; list?: string; viewId?: str
     const list = await listOf(c, i.list)
     return { object: (await c.d.store.object(list.objectId))!, list, view: null }
   }
-  return { object: await objectOf(c.d, i.object!), list: null, view: null }
+  return { object: await objectOf(c, i.object!), list: null, view: null }
 }
 
 async function scopeOf(c: Call, lens: Lens): Promise<QueryScope> {
@@ -448,7 +454,7 @@ async function scopeOf(c: Call, lens: Lens): Promise<QueryScope> {
 
 async function viewOf(c: Call, id: string): Promise<View> {
   const v = isUuid(id) ? await c.d.store.view(id) : null
-  if (!v || (v.visibility === 'personal' && v.ownerId !== c.ctx.principal.id)) throw toolRefusal('data_not_found', `No view ${id} you can see.`)
+  if (!v || (v.visibility === 'personal' && v.ownerId !== c.ctx.principal.id)) throw await refuse(c, 'data_not_found', 'crm_err_no_view', { id })
   if (v.listId) await listOf(c, v.listId)
   return v
 }
@@ -720,30 +726,30 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
   // ── helpers bound to the tools ──
 
   async function attributeTarget(c: Call, i: { object?: string; list?: string }): Promise<{ object: CrmObject; list: CrmList | null }> {
-    if ((i.object === undefined) === (i.list === undefined)) throw toolRefusal('invalid_input', 'Name exactly one of object or list.')
+    if ((i.object === undefined) === (i.list === undefined)) throw await refuse(c, 'invalid_input', 'crm_err_object_or_list')
     if (i.list) {
       const list = await listOf(c, i.list)
       return { object: (await c.d.store.object(list.objectId))!, list }
     }
-    return { object: await objectOf(c.d, i.object!), list: null }
+    return { object: await objectOf(c, i.object!), list: null }
   }
 
   async function mayChangeSchema(c: Call, a: { listId: string | null }): Promise<void> {
     if (a.listId) {
       const l = await listOf(c, a.listId)
-      if (!canManageList(c, l)) throw toolRefusal('permission_denied', `Only the list's creator or an admin changes the attributes of ${l.title}.`)
-    } else if (!c.admin) throw toolRefusal('permission_denied', 'Only an admin changes an object’s attributes (they are the whole company’s); a list’s own attributes are its creator’s.')
+      if (!canManageList(c, l)) throw await refuse(c, 'permission_denied', 'crm_err_list_attributes_owner', { list: l.title })
+    } else if (!c.admin) throw await refuse(c, 'permission_denied', 'crm_err_object_attributes_admin')
   }
 
   async function attributeOf(c: Call, attributeId: string): Promise<Attribute> {
     const a = isUuid(attributeId) ? await c.d.store.attribute(attributeId) : null
-    if (!a) throw toolRefusal('data_not_found', `No attribute ${attributeId}.`)
+    if (!a) throw await refuse(c, 'data_not_found', 'crm_err_no_attribute', { id: attributeId })
     return a
   }
 
   async function createRecordWith(c: Call, object: CrmObject, attrs: readonly Attribute[], values: Record<string, unknown>): Promise<{ record: CrmRecord; plan: WritePlan }> {
     const missing = attrs.filter((a) => a.required && rawList(a, values[a.slug]).length === 0)
-    if (missing.length) throw toolRefusal('invalid_input', `${object.singular} needs ${missing.map((a) => `${a.title} (${a.slug})`).join(', ')}.`)
+    if (missing.length) throw await refuse(c, 'invalid_input', 'crm_err_needs', { object: object.singular, attributes: missing.map((a) => `${a.title} (${a.slug})`).join(', ') })
     const record = await c.d.store.createRecord({ objectId: object.id, createdBy: c.actor, at: c.at })
     try {
       const plan = await applyWrite(c, { recordId: record.id }, attrs, { values })
@@ -757,7 +763,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
 
   async function matchRecord(c: Call, attrs: readonly Attribute[], matchOn: string, values: Record<string, unknown>): Promise<string | null> {
     const a = attrs.find((x) => x.slug === matchOn)
-    if (!a || !a.unique) throw toolRefusal('invalid_input', `matchOn names a unique attribute (${attrs.filter((x) => x.unique).map((x) => x.slug).join(', ') || 'none here'}).`)
+    if (!a || !a.unique) throw await refuse(c, 'invalid_input', 'crm_err_match_on', { slugs: attrs.filter((x) => x.unique).map((x) => x.slug).join(', ') || crmMessages.t('crm_err_none_here', await toolLocale(c.ctx)) })
     const members = await c.memberIds()
     const parsed = await asInput(() => rawList(a, values[a.slug]).map((v) => parseValue(a, v, { isMember: (m) => members.has(m) })))
     for (const p of parsed) {
@@ -791,16 +797,16 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     const all = [...scope.recordAttributes, ...scope.entryAttributes]
     if (v.groupBy) {
       const g = all.find((a) => a.slug === v.groupBy)
-      if (!g || !OPTION_TYPES.includes(g.type) || g.multi) throw toolRefusal('invalid_input', `groupBy names a one-value select or status attribute; "${v.groupBy}" is not one here.`)
+      if (!g || !OPTION_TYPES.includes(g.type) || g.multi) throw await refuse(c, 'invalid_input', 'crm_err_group_by', { slug: String(v.groupBy) })
     }
-    if (v.kind === 'board' && !v.groupBy) throw toolRefusal('invalid_input', 'A board needs groupBy: the select or status attribute whose options are its columns.')
+    if (v.kind === 'board' && !v.groupBy) throw await refuse(c, 'invalid_input', 'crm_err_board_group_by')
     if (v.sumAttribute) {
       const sum = all.find((a) => a.slug === v.sumAttribute)
-      if (!sum || (sum.type !== 'number' && sum.type !== 'currency') || sum.multi) throw toolRefusal('invalid_input', `sumAttribute names a one-value number or currency attribute; "${v.sumAttribute}" is not one here.`)
+      if (!sum || (sum.type !== 'number' && sum.type !== 'currency') || sum.multi) throw await refuse(c, 'invalid_input', 'crm_err_sum_attribute', { slug: String(v.sumAttribute) })
     }
-    const known = new Set([...all.map((a) => a.slug), ...computedWires(lens.object).map((s) => s.slug)])
+    const known = new Set([...all.map((a) => a.slug), ...computedWires(lens.object, 'en').map((s) => s.slug)])
     const unknown = (v.columns ?? []).map((col) => col.attribute).filter((s) => !known.has(s))
-    if (unknown.length) throw toolRefusal('invalid_input', `No such columns here: ${unknown.join(', ')} (crm.attributes_list lists them).`)
+    if (unknown.length) throw await refuse(c, 'invalid_input', 'crm_err_no_columns', { slugs: unknown.join(', ') })
   }
 
   async function addListWithSlug(c: Call, l: Omit<CrmList, 'id' | 'slug'>, wanted: string): Promise<CrmList> {
@@ -809,17 +815,17 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       if (await c.d.store.list(s)) continue
       return c.d.store.addList({ ...l, slug: s })
     }
-    throw toolRefusal('data_conflict', `The list slug "${wanted}" and its numbered variants are taken; pass another slug.`)
+    throw await refuse(c, 'data_conflict', 'crm_err_list_slug_taken', { slug: wanted })
   }
 
   async function checkShares(c: Call, share: { userIds?: string[]; groupIds?: string[] } | undefined) {
     if (!share) return
     const members = await c.memberIds()
     const unknownUsers = (share.userIds ?? []).filter((u) => !members.has(u))
-    if (unknownUsers.length) throw toolRefusal('invalid_input', `Not members of this company: ${unknownUsers.join(', ')}.`)
+    if (unknownUsers.length) throw await refuse(c, 'invalid_input', 'crm_err_not_members', { ids: unknownUsers.join(', ') })
     const groups = new Set((await c.d.people.groups()).map((g) => g.id))
     const unknownGroups = (share.groupIds ?? []).filter((g) => !groups.has(g))
-    if (unknownGroups.length) throw toolRefusal('invalid_input', `No such member groups: ${unknownGroups.join(', ')}.`)
+    if (unknownGroups.length) throw await refuse(c, 'invalid_input', 'crm_err_no_groups', { ids: unknownGroups.join(', ') })
   }
 
   async function exportCsv(c: Call, i: z.infer<typeof exportInput>) {
@@ -827,13 +833,13 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     const scope = await scopeOf(c, lens)
     const columns = i.attributes ?? lens.view?.columns.map((col) => col.attribute) ?? [...scope.recordAttributes, ...scope.entryAttributes].map((a) => a.slug)
     const titles = new Map<string, string>([...scope.recordAttributes, ...scope.entryAttributes].map((a) => [a.slug, a.title]))
-    for (const s of computedWires(lens.object)) titles.set(s.slug, s.title)
+    for (const s of computedWires(lens.object, await toolLocale(c.ctx))) titles.set(s.slug, s.title)
     const unknown = columns.filter((s) => !titles.has(s))
-    if (unknown.length) throw toolRefusal('invalid_input', `No such attributes here: ${unknown.join(', ')}.`)
+    if (unknown.length) throw await refuse(c, 'invalid_input', 'crm_err_no_attributes', { slugs: unknown.join(', ') })
     const rows: string[][] = [['record_id', ...columns.map((s) => titles.get(s)!)]]
     for (let offset = 0; ; offset += QUERY_LIMIT_MAX) {
       const page = await runQuery(c, lens, { filter: i.filter, sorts: i.sorts, attributes: columns, limit: QUERY_LIMIT_MAX, offset })
-      if (page.page.total > EXPORT_ROWS_MAX) throw toolRefusal('invalid_input', `${page.page.total} rows; an export holds at most ${EXPORT_ROWS_MAX}. Narrow it with a filter.`)
+      if (page.page.total > EXPORT_ROWS_MAX) throw await refuse(c, 'invalid_input', 'crm_err_export_too_many', { total: page.page.total, max: EXPORT_ROWS_MAX })
       for (const r of page.rows) rows.push([r.record.id, ...columns.map((s) => cellText(r.entry?.values[s] ?? r.record.values[s]))])
       if (offset + QUERY_LIMIT_MAX >= page.page.total) break
     }
@@ -864,7 +870,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
         const own = await c.d.store.attributes({ objectId: t.object.id }, i.includeArchived)
         const wires = [...(await Promise.all(own.map((a) => attributeWire(c.d, a, 'record'))))]
         if (t.list) wires.push(...(await Promise.all((await c.d.store.attributes({ listId: t.list.id }, i.includeArchived)).map((a) => attributeWire(c.d, a, 'entry')))))
-        return { object: objectWire(t.object), list: t.list ? { id: t.list.id, slug: t.list.slug, title: t.list.title } : null, attributes: [...wires, ...computedWires(t.object)] }
+        return { object: objectWire(t.object), list: t.list ? { id: t.list.id, slug: t.list.slug, title: t.list.title } : null, attributes: [...wires, ...computedWires(t.object, await toolLocale(c.ctx))] }
       },
       z.object({ object: z.object({ id: z.string(), slug: z.string(), singular: z.string(), plural: z.string(), standard: z.boolean(), ledger: z.boolean() }), list: z.object({ id: z.string(), slug: z.string(), title: z.string() }).nullable(), attributes: z.array(attributeSchema) }),
     ),
@@ -873,7 +879,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'The lists you can see (pipelines and other processes over records), optionally of one object: slug, title, object, visibility (team or private) and whom a private list is shared with, how many entries, who made it and whether you may change it. A list’s own attributes: crm.attributes_list with list.',
       listsInput,
       async (c, i: z.infer<typeof listsInput>) => {
-        const object = i.object ? await objectOf(c.d, i.object) : null
+        const object = i.object ? await objectOf(c, i.object) : null
         const objects = new Map((await c.d.store.objects()).map((o) => [o.id, o]))
         const counts = await c.d.store.entryCounts()
         return { lists: await Promise.all((await visibleLists(c, object?.id)).map((l) => listWire(c, l, counts, objects))) }
@@ -903,18 +909,18 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
         const t = await attributeTarget(c, i)
         await mayChangeSchema(c, { listId: t.list?.id ?? null })
         const type: AttributeType = i.type
-        if (type === 'ai') throw toolRefusal('invalid_input', 'AI attributes are not available yet.')
+        if (type === 'ai') throw await refuse(c, 'invalid_input', 'crm_err_ai_attribute')
         const s = i.slug ?? (await asInput(() => slugify(i.title)))
-        if (SYSTEM_SLUGS.has(s)) throw toolRefusal('invalid_input', `"${s}" is a computed attribute’s slug; pick another.`)
-        if (i.multi && !MULTI_TYPES.includes(type)) throw toolRefusal('invalid_input', `A ${type} attribute holds one value.`)
-        if (i.unique && !UNIQUE_TYPES.includes(type)) throw toolRefusal('invalid_input', `A ${type} attribute cannot be unique.`)
-        if (i.unique && t.list) throw toolRefusal('invalid_input', 'A list attribute cannot be unique.')
-        if (OPTION_TYPES.includes(type) !== (i.options !== undefined)) throw toolRefusal('invalid_input', OPTION_TYPES.includes(type) ? `A ${type} attribute needs options (they may be added later: pass []).` : `Only select and status attributes have options.`)
-        if (type === 'status' && (i.options?.length ?? 0) === 0) throw toolRefusal('invalid_input', 'A status attribute needs at least one stage.')
-        if ((type === 'currency') !== (i.currency !== undefined)) throw toolRefusal('invalid_input', type === 'currency' ? 'A currency attribute needs its currency (ISO 4217, like EUR).' : 'Only a currency attribute has a currency.')
-        if ((type === 'relation') !== (i.relation !== undefined)) throw toolRefusal('invalid_input', type === 'relation' ? 'A relation needs relation: { object, inverseTitle, cardinality }.' : 'Only a relation attribute has relation.')
+        if (SYSTEM_SLUGS.has(s)) throw await refuse(c, 'invalid_input', 'crm_err_computed_slug', { slug: s })
+        if (i.multi && !MULTI_TYPES.includes(type)) throw await refuse(c, 'invalid_input', 'crm_err_type_one_value', { type })
+        if (i.unique && !UNIQUE_TYPES.includes(type)) throw await refuse(c, 'invalid_input', 'crm_err_type_not_unique', { type })
+        if (i.unique && t.list) throw await refuse(c, 'invalid_input', 'crm_err_list_attribute_unique')
+        if (OPTION_TYPES.includes(type) !== (i.options !== undefined)) throw await refuse(c, 'invalid_input', OPTION_TYPES.includes(type) ? 'crm_err_type_needs_options' : 'crm_err_only_options', { type })
+        if (type === 'status' && (i.options?.length ?? 0) === 0) throw await refuse(c, 'invalid_input', 'crm_err_status_needs_stage')
+        if ((type === 'currency') !== (i.currency !== undefined)) throw await refuse(c, 'invalid_input', type === 'currency' ? 'crm_err_currency_needed' : 'crm_err_only_currency')
+        if ((type === 'relation') !== (i.relation !== undefined)) throw await refuse(c, 'invalid_input', type === 'relation' ? 'crm_err_relation_needed' : 'crm_err_only_relation')
         const titles = (i.options ?? []).map((o) => o.title.toLowerCase())
-        if (new Set(titles).size < titles.length) throw toolRefusal('invalid_input', 'Two options with the same title.')
+        if (new Set(titles).size < titles.length) throw await refuse(c, 'invalid_input', 'crm_err_option_twice')
         const base: NewAttribute = {
           objectId: t.list ? null : t.object.id,
           listId: t.list?.id ?? null,
@@ -934,11 +940,11 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
             const [a] = await c.d.store.addAttribute(base, c.at)
             return { attribute: await attributeWire(c.d, a!, t.list ? 'entry' : 'record') }
           }
-          if (t.list) throw toolRefusal('invalid_input', 'A relation lives on an object, not on a list.')
+          if (t.list) throw await refuse(c, 'invalid_input', 'crm_err_relation_on_list')
           const rel = i.relation!
-          const other = await objectOf(c.d, rel.object)
+          const other = await objectOf(c, rel.object)
           const inverseSlug = rel.inverseSlug ?? (await asInput(() => slugify(rel.inverseTitle)))
-          if (other.id === t.object.id && inverseSlug === s) throw toolRefusal('invalid_input', 'A relation to its own object needs an inverse slug of its own.')
+          if (other.id === t.object.id && inverseSlug === s) throw await refuse(c, 'invalid_input', 'crm_err_relation_inverse')
           const mine = rel.cardinality === 'one_to_many' || rel.cardinality === 'many_to_many'
           const theirs = rel.cardinality === 'many_to_one' || rel.cardinality === 'many_to_many'
           const [a, inv] = await c.d.store.addAttribute(
@@ -962,11 +968,11 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       async (c, i: z.infer<typeof attributeUpdateInput>) => {
         const a = await attributeOf(c, i.attributeId)
         await mayChangeSchema(c, a)
-        if (i.options && !OPTION_TYPES.includes(a.type)) throw toolRefusal('invalid_input', `${a.slug} has no options (only select and status do).`)
+        if (i.options && !OPTION_TYPES.includes(a.type)) throw await refuse(c, 'invalid_input', 'crm_err_no_options_on', { slug: a.slug })
         if (i.title !== undefined || i.required !== undefined) await c.d.store.updateAttribute(a.id, { title: i.title, required: i.required })
         const own = new Set(a.options.map((o) => o.id))
         const foreign = [...(i.options?.update ?? []).map((u) => u.id), ...(i.options?.archive ?? []), ...(i.options?.restore ?? [])].filter((x) => !own.has(x))
-        if (foreign.length) throw toolRefusal('invalid_input', `Not options of ${a.slug}: ${foreign.join(', ')}.`)
+        if (foreign.length) throw await refuse(c, 'invalid_input', 'crm_err_not_options', { slug: a.slug, ids: foreign.join(', ') })
         await asInput(async () => {
           for (const o of i.options?.add ?? []) await c.d.store.addOption(a.id, { title: o.title, color: o.color ?? null })
           for (const u of i.options?.update ?? []) await c.d.store.updateOption(u.id, { title: u.title, color: u.color, position: u.position })
@@ -974,7 +980,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
           for (const x of i.options?.restore ?? []) await c.d.store.updateOption(x, { archivedAt: null })
         })
         const after = (await c.d.store.attribute(a.id))!
-        if (after.type === 'status' && after.options.every((o) => o.archivedAt !== null)) throw toolRefusal('invalid_input', 'A status attribute keeps at least one stage that is not archived.')
+        if (after.type === 'status' && after.options.every((o) => o.archivedAt !== null)) throw await refuse(c, 'invalid_input', 'crm_err_status_keep_stage')
         return { attribute: await attributeWire(c.d, after, after.listId ? 'entry' : 'record') }
       },
     ),
@@ -987,7 +993,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       async (c, i: z.infer<typeof attributeArchiveInput>) => {
         const a = await attributeOf(c, i.attributeId)
         await mayChangeSchema(c, a)
-        if (a.locked) throw toolRefusal('invalid_input', `${a.title} (${a.slug}) names or keys the record; it stays.`)
+        if (a.locked) throw await refuse(c, 'invalid_input', 'crm_err_locked', { title: a.title, slug: a.slug })
         const at = i.archived ? c.at : null
         await c.d.store.updateAttribute(a.id, { archivedAt: at })
         if (a.config.relation) await c.d.store.updateAttribute(a.config.relation.inverseAttributeId, { archivedAt: at })
@@ -1006,7 +1012,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
         let groups: Array<{ optionId: string | null; title: string | null; color: string | null; archived: boolean; count: number }> | null = null
         if (i.groupBy) {
           const g = [...r.scope.recordAttributes, ...r.scope.entryAttributes].find((a) => a.slug === i.groupBy)
-          if (!g || !OPTION_TYPES.includes(g.type) || g.multi) throw toolRefusal('invalid_input', `groupBy names a one-value select or status attribute; "${i.groupBy}" is not one here.`)
+          if (!g || !OPTION_TYPES.includes(g.type) || g.multi) throw await refuse(c, 'invalid_input', 'crm_err_group_by', { slug: String(i.groupBy) })
           const count = async (extra: FilterInput) => (await c.d.store.query(await asInput(() => compileQuery(r.scope, { filter: bothFilters(r.filter, extra), sorts: [], limit: 1, offset: 0 })))).total
           groups = []
           // Options in stage order; an archived one only while rows still hold it; then the rows with none.
@@ -1033,7 +1039,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'One record with every value (typed, with who set it and when), its computed attributes (created_at; for people and companies last interaction, next meeting, interactions in 30/90 days, connection strength 0–100 with its band, who knows them best), its brain anchor, and the lists you can see it in with its entry there (list-attribute values such as the stage). Notes: crm.notes_list; a value’s history: crm.record_value_history.',
       recordIdInput,
       async (c, i: z.infer<typeof recordIdInput>) => {
-        const r = await recordOf(c.d, i.recordId)
+        const r = await recordOf(c, i.recordId)
         const record = await oneRecordWire(c, r)
         const groups = await c.groupsOfViewer()
         const lists = []
@@ -1050,22 +1056,22 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'Every value an attribute of a record (recordId) or of a list entry (entryId) ever held, newest first: the value, who set it (a member, the AI, the system) and when, and until when it held (null = it holds now).',
       historyInput,
       async (c, i: z.infer<typeof historyInput>) => {
-        if ((i.recordId === undefined) === (i.entryId === undefined)) throw toolRefusal('invalid_input', 'Name a recordId or an entryId.')
+        if ((i.recordId === undefined) === (i.entryId === undefined)) throw await refuse(c, 'invalid_input', 'crm_err_record_or_entry')
         let attrs: Attribute[]
         let targetValue: ValueTarget
         if (i.recordId) {
-          const r = await recordOf(c.d, i.recordId)
+          const r = await recordOf(c, i.recordId)
           attrs = await c.d.store.attributes({ objectId: r.objectId }, true)
           targetValue = { recordId: r.id }
         } else {
           const e = isUuid(i.entryId!) ? await c.d.store.entry(i.entryId!) : null
-          if (!e) throw toolRefusal('data_not_found', `No list entry ${i.entryId}.`)
+          if (!e) throw await refuse(c, 'data_not_found', 'crm_err_no_entry', { id: String(i.entryId) })
           await listOf(c, e.listId)
           attrs = await c.d.store.attributes({ listId: e.listId }, true)
           targetValue = { entryId: e.id }
         }
         const a = attrs.find((x) => x.slug === i.attribute)
-        if (!a) throw toolRefusal('invalid_input', `No stored attribute "${i.attribute}" here (computed attributes have no history).`)
+        if (!a) throw await refuse(c, 'invalid_input', 'crm_err_no_stored_attribute', { slug: i.attribute })
         const history = await c.d.store.valueHistory(targetValue, a.id)
         const names = await c.names()
         const refs = await c.d.store.records([...new Set(history.map((v) => v.data.refRecordId).filter((x): x is string => x !== null))])
@@ -1108,7 +1114,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'Quick search over records (⌘K): records whose name, email address or domain contains the text (case-insensitive), newest first, optionally of some objects only. Each hit: record id, object, display name, and the attribute and text that matched.',
       searchInput,
       async (c, i: z.infer<typeof searchInput>) => {
-        const objects = i.objects ? await Promise.all(i.objects.map((s) => objectOf(c.d, s))) : await c.d.store.objects()
+        const objects = i.objects ? await Promise.all(i.objects.map((s) => objectOf(c, s))) : await c.d.store.objects()
         const attributeIds: string[] = []
         const slugOf = new Map<string, string>()
         for (const o of objects)
@@ -1136,7 +1142,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'Created or updated a CRM record',
       recordCreateInput,
       async (c, i: z.infer<typeof recordCreateInput>) => {
-        const object = await objectOf(c.d, i.object)
+        const object = await objectOf(c, i.object)
         const attrs = await c.d.store.attributes({ objectId: object.id })
         const slugOf = (ids: string[]) => ids.map((x) => attrs.find((a) => a.id === x)?.slug ?? x)
         const matched = i.matchOn ? await matchRecord(c, attrs, i.matchOn, i.values) : null
@@ -1160,8 +1166,8 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'Updated a CRM record',
       recordUpdateInput,
       async (c, i: z.infer<typeof recordUpdateInput>) => {
-        if (!i.values && !i.add && !i.remove) throw toolRefusal('invalid_input', 'Nothing to change: pass values, add or remove.')
-        const record = await recordOf(c.d, i.recordId)
+        if (!i.values && !i.add && !i.remove) throw await refuse(c, 'invalid_input', 'crm_err_nothing_to_change')
+        const record = await recordOf(c, i.recordId)
         const object = (await c.d.store.object(record.objectId))!
         const attrs = await c.d.store.attributes({ objectId: object.id })
         const plan = await applyWrite(c, { recordId: record.id }, attrs, i)
@@ -1176,7 +1182,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'Deleted a CRM record',
       recordIdInput,
       async (c, i: z.infer<typeof recordIdInput>) => {
-        const r = await recordOf(c.d, i.recordId)
+        const r = await recordOf(c, i.recordId)
         await c.d.store.deleteRecord(r.id)
         return { deleted: true, recordId: r.id }
       },
@@ -1188,12 +1194,12 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'Merged two CRM records',
       mergeInput,
       async (c, i: z.infer<typeof mergeInput>) => {
-        if (i.keepId === i.mergeId) throw toolRefusal('invalid_input', 'keepId and mergeId are the same record.')
-        const keep = await recordOf(c.d, i.keepId)
-        const gone = await recordOf(c.d, i.mergeId)
-        if (keep.objectId !== gone.objectId) throw toolRefusal('invalid_input', 'Only records of one object merge.')
+        if (i.keepId === i.mergeId) throw await refuse(c, 'invalid_input', 'crm_err_merge_same')
+        const keep = await recordOf(c, i.keepId)
+        const gone = await recordOf(c, i.mergeId)
+        if (keep.objectId !== gone.objectId) throw await refuse(c, 'invalid_input', 'crm_err_merge_objects')
         if (keep.brainEntityId && gone.brainEntityId && keep.brainEntityId !== gone.brainEntityId) {
-          if (!c.admin) throw toolRefusal('permission_denied', 'These two records are two different entities in the company brain; an admin merges them (the brain entities merge too).')
+          if (!c.admin) throw await refuse(c, 'permission_denied', 'crm_err_merge_admin')
           await c.d.mergeBrainEntities(c.ctx, gone.brainEntityId, keep.brainEntityId)
         }
         const object = (await c.d.store.object(keep.objectId))!
@@ -1225,13 +1231,13 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'Created a CRM list',
       listCreateInput,
       async (c, i: z.infer<typeof listCreateInput>) => {
-        const object = await objectOf(c.d, i.object)
+        const object = await objectOf(c, i.object)
         await checkShares(c, i.shareWith)
         const wanted = i.slug ?? (await asInput(() => slugify(i.title)))
         const fields = { objectId: object.id, title: i.title, visibility: i.visibility, sharedUserIds: i.shareWith?.userIds ?? [], sharedGroupIds: i.shareWith?.groupIds ?? [], createdAt: c.at, createdBy: c.actor }
         let list: CrmList
         if (i.slug) {
-          if (await c.d.store.list(i.slug)) throw toolRefusal('data_conflict', `A list "${i.slug}" exists already.`)
+          if (await c.d.store.list(i.slug)) throw await refuse(c, 'data_conflict', 'crm_err_list_exists', { slug: i.slug })
           list = await c.d.store.addList({ ...fields, slug: i.slug })
         } else list = await addListWithSlug(c, fields, wanted)
         const owner = c.ctx.principal.id
@@ -1260,7 +1266,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       listUpdateInput,
       async (c, i: z.infer<typeof listUpdateInput>) => {
         const l = await listOf(c, i.listId)
-        if (!canManageList(c, l)) throw toolRefusal('permission_denied', `Only the creator of ${l.title} or an admin changes it.`)
+        if (!canManageList(c, l)) throw await refuse(c, 'permission_denied', 'crm_err_list_change_owner', { list: l.title })
         await checkShares(c, i.shareWith)
         const next = await c.d.store.updateList(l.id, { title: i.title, visibility: i.visibility, sharedUserIds: i.shareWith ? (i.shareWith.userIds ?? []) : undefined, sharedGroupIds: i.shareWith ? (i.shareWith.groupIds ?? []) : undefined })
         const objects = new Map((await c.d.store.objects()).map((o) => [o.id, o]))
@@ -1275,7 +1281,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       listIdInput,
       async (c, i: z.infer<typeof listIdInput>) => {
         const l = await listOf(c, i.listId)
-        if (!canManageList(c, l)) throw toolRefusal('permission_denied', `Only the creator of ${l.title} or an admin deletes it.`)
+        if (!canManageList(c, l)) throw await refuse(c, 'permission_denied', 'crm_err_list_delete_owner', { list: l.title })
         await c.d.store.deleteList(l.id)
         return { deleted: true, listId: l.id }
       },
@@ -1288,9 +1294,9 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       entryAddInput,
       async (c, i: z.infer<typeof entryAddInput>) => {
         const l = await listOf(c, i.listId)
-        const r = await recordOf(c.d, i.recordId)
-        if (r.objectId !== l.objectId) throw toolRefusal('invalid_input', `${l.title} holds records of another object.`)
-        if (await c.d.store.entryOf(l.id, r.id)) throw toolRefusal('data_conflict', `The record is in ${l.title} already.`)
+        const r = await recordOf(c, i.recordId)
+        if (r.objectId !== l.objectId) throw await refuse(c, 'invalid_input', 'crm_err_list_other_object', { list: l.title })
+        if (await c.d.store.entryOf(l.id, r.id)) throw await refuse(c, 'data_conflict', 'crm_err_in_list_already', { list: l.title })
         const { object, attrs } = await listSchemaFor(c, l)
         const e = await c.d.store.addEntry({ listId: l.id, recordId: r.id, createdBy: c.actor, at: c.at })
         let plan: WritePlan | null = null
@@ -1315,7 +1321,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       entryIdInput,
       async (c, i: z.infer<typeof entryIdInput>) => {
         const e = isUuid(i.entryId) ? await c.d.store.entry(i.entryId) : null
-        if (!e) throw toolRefusal('data_not_found', `No list entry ${i.entryId}.`)
+        if (!e) throw await refuse(c, 'data_not_found', 'crm_err_no_entry', { id: String(i.entryId) })
         await listOf(c, e.listId)
         await c.d.store.removeEntry(e.id)
         return { removed: true, entryId: e.id }
@@ -1328,9 +1334,9 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'Updated a CRM list entry',
       entryUpdateInput,
       async (c, i: z.infer<typeof entryUpdateInput>) => {
-        if (!i.values && !i.add && !i.remove) throw toolRefusal('invalid_input', 'Nothing to change: pass values, add or remove.')
+        if (!i.values && !i.add && !i.remove) throw await refuse(c, 'invalid_input', 'crm_err_nothing_to_change')
         const e = isUuid(i.entryId) ? await c.d.store.entry(i.entryId) : null
-        if (!e) throw toolRefusal('data_not_found', `No list entry ${i.entryId}.`)
+        if (!e) throw await refuse(c, 'data_not_found', 'crm_err_no_entry', { id: String(i.entryId) })
         const l = await listOf(c, e.listId)
         const { object, attrs } = await listSchemaFor(c, l)
         const plan = await applyWrite(c, { entryId: e.id }, attrs, i)
@@ -1366,7 +1372,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       async (c, i: z.infer<typeof viewUpdateInput>) => {
         const v = await viewOf(c, i.viewId)
         const mine = v.ownerId === c.ctx.principal.id
-        if (i.visibility !== undefined && i.visibility !== v.visibility && !mine && !c.admin) throw toolRefusal('permission_denied', 'Only the view’s owner or an admin changes who sees it.')
+        if (i.visibility !== undefined && i.visibility !== v.visibility && !mine && !c.admin) throw await refuse(c, 'permission_denied', 'crm_err_view_visibility_owner')
         const list = v.listId ? await listOf(c, v.listId) : null
         const object = (await c.d.store.object(list?.objectId ?? v.objectId!))!
         const columns = i.columns?.map((col) => ({ attribute: col.attribute, width: col.width ?? null }))
@@ -1384,7 +1390,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       viewIdInput,
       async (c, i: z.infer<typeof viewIdInput>) => {
         const v = await viewOf(c, i.viewId)
-        if (v.ownerId !== c.ctx.principal.id && !c.admin) throw toolRefusal('permission_denied', 'Only the view’s owner or an admin deletes it.')
+        if (v.ownerId !== c.ctx.principal.id && !c.admin) throw await refuse(c, 'permission_denied', 'crm_err_view_delete_owner')
         await c.d.store.deleteView(v.id)
         return { deleted: true, viewId: v.id }
       },
@@ -1407,7 +1413,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'The notes on a record, newest first: title, markdown body, who wrote it and when, who last edited it.',
       recordIdInput,
       async (c, i: z.infer<typeof recordIdInput>) => {
-        const r = await recordOf(c.d, i.recordId)
+        const r = await recordOf(c, i.recordId)
         const names = await c.names()
         return {
           notes: (await c.d.store.notes(r.id)).map((n) => ({ id: n.id, recordId: n.recordId, title: n.title, body: n.body, createdBy: names.actor(n.createdBy), createdAt: n.createdAt.toISOString(), updatedBy: names.actor(n.updatedBy), updatedAt: n.updatedAt.toISOString() })),
@@ -1415,22 +1421,22 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       },
     ),
     write('crm.note_add', 'Write a note on a record (markdown body, optional title).', 'internal', 'Added a note to a CRM record', noteAddInput, async (c, i: z.infer<typeof noteAddInput>) => {
-      const r = await recordOf(c.d, i.recordId)
+      const r = await recordOf(c, i.recordId)
       const n = await c.d.store.addNote({ recordId: r.id, title: i.title ?? null, body: i.body, by: c.actor, at: c.at })
       return { note: { id: n.id, recordId: n.recordId, title: n.title, body: n.body, createdAt: n.createdAt.toISOString() } }
     }),
     write('crm.note_edit', 'Edit a note’s title or body: its author, or an admin.', 'internal', 'Edited a note on a CRM record', noteEditInput, async (c, i: z.infer<typeof noteEditInput>) => {
       const n = isUuid(i.noteId) ? await c.d.store.note(i.noteId) : null
-      if (!n) throw toolRefusal('data_not_found', `No note ${i.noteId}.`)
-      if (n.createdBy.id !== c.ctx.principal.id && !c.admin) throw toolRefusal('permission_denied', 'Only the note’s author or an admin edits it.')
-      if (i.title === undefined && i.body === undefined) throw toolRefusal('invalid_input', 'Nothing to change: pass title or body.')
+      if (!n) throw await refuse(c, 'data_not_found', 'crm_err_no_note', { id: i.noteId })
+      if (n.createdBy.id !== c.ctx.principal.id && !c.admin) throw await refuse(c, 'permission_denied', 'crm_err_note_edit_owner')
+      if (i.title === undefined && i.body === undefined) throw await refuse(c, 'invalid_input', 'crm_err_note_nothing')
       const next = await c.d.store.updateNote(n.id, { title: i.title, body: i.body }, c.actor, c.at)
       return { note: { id: next.id, recordId: next.recordId, title: next.title, body: next.body, updatedAt: next.updatedAt.toISOString() } }
     }),
     write('crm.note_delete', 'Delete a note on a record for good: its author, or an admin.', 'internal', 'Deleted a note on a CRM record', noteIdInput, async (c, i: z.infer<typeof noteIdInput>) => {
       const n = isUuid(i.noteId) ? await c.d.store.note(i.noteId) : null
-      if (!n) throw toolRefusal('data_not_found', `No note ${i.noteId}.`)
-      if (n.createdBy.id !== c.ctx.principal.id && !c.admin) throw toolRefusal('permission_denied', 'Only the note’s author or an admin deletes it.')
+      if (!n) throw await refuse(c, 'data_not_found', 'crm_err_no_note', { id: i.noteId })
+      if (n.createdBy.id !== c.ctx.principal.id && !c.admin) throw await refuse(c, 'permission_denied', 'crm_err_note_delete_owner')
       await c.d.store.deleteNote(n.id)
       return { deleted: true, noteId: n.id }
     }),
@@ -1496,13 +1502,13 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'Changed the CRM’s sync with Contacts or Email',
       syncSetInput,
       async (c, i: z.infer<typeof syncSetInput>) => {
-        if (!c.admin) throw toolRefusal('permission_denied', 'Only an admin switches the CRM’s sync with Contacts or Email.')
-        if (i.source === 'contacts' && i.listId !== undefined) throw toolRefusal('invalid_input', 'The contacts source has no listId.')
-        if (i.source === 'email_list' && i.listId === undefined) throw toolRefusal('invalid_input', 'Name the Email list: listId (crm.sync_status lists them).')
+        if (!c.admin) throw await refuse(c, 'permission_denied', 'crm_err_sync_admin')
+        if (i.source === 'contacts' && i.listId !== undefined) throw await refuse(c, 'invalid_input', 'crm_err_contacts_no_list')
+        if (i.source === 'email_list' && i.listId === undefined) throw await refuse(c, 'invalid_input', 'crm_err_email_list_needed')
         const listId = i.source === 'email_list' ? i.listId! : null
         if (listId !== null && i.on) {
           const lists = await c.d.sync.audience().lists()
-          if (!lists.some((l) => l.id === listId)) throw toolRefusal('data_not_found', `Email has no contact list ${listId} (crm.sync_status lists them).`)
+          if (!lists.some((l) => l.id === listId)) throw await refuse(c, 'data_not_found', 'crm_err_no_email_list', { id: listId })
         }
         const was = await c.d.store.syncSource(i.source, listId)
         const starting = i.on && !was?.on
@@ -1526,7 +1532,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'Ran the CRM’s sync with Contacts and Email',
       syncRunInput,
       async (c) => {
-        if (!c.admin) throw toolRefusal('permission_denied', 'Only an admin runs the CRM’s sync now.')
+        if (!c.admin) throw await refuse(c, 'permission_denied', 'crm_err_sync_run_admin')
         return runSyncPass({ store: c.d.store, now: c.d.now, emit: c.d.emit, planIncludes: c.d.planIncludes, ports: c.d.sync })
       },
     ),
@@ -1539,21 +1545,22 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       'Imported CRM records from CSV',
       importInput,
       async (c, i: z.infer<typeof importInput>) => {
-        const object = await objectOf(c.d, i.object)
+        const object = await objectOf(c, i.object)
         const attrs = await c.d.store.attributes({ objectId: object.id })
         const rows = await asInput(() => parseCsv(i.csv, i.separator))
-        if (columnCount(rows) !== i.mapping.length) throw toolRefusal('invalid_input', `The file has ${columnCount(rows)} columns; mapping names ${i.mapping.length}.`)
+        if (columnCount(rows) !== i.mapping.length) throw await refuse(c, 'invalid_input', 'crm_err_csv_columns', { columns: columnCount(rows), mapped: i.mapping.length })
         const mapped = i.mapping.filter((m): m is string => m !== null)
         const unknown = mapped.filter((s) => !attrs.some((a) => a.slug === s))
-        if (unknown.length) throw toolRefusal('invalid_input', `No such attributes on ${object.plural}: ${unknown.join(', ')}.`)
+        if (unknown.length) throw await refuse(c, 'invalid_input', 'crm_err_no_attributes_on', { object: object.plural, slugs: unknown.join(', ') })
         const doubled = mapped.filter((s, n) => mapped.indexOf(s) !== n && !attrs.find((a) => a.slug === s)!.multi)
-        if (doubled.length) throw toolRefusal('invalid_input', `Only one column can fill ${[...new Set(doubled)].join(', ')} (it holds one value).`)
+        if (doubled.length) throw await refuse(c, 'invalid_input', 'crm_err_column_twice', { slugs: [...new Set(doubled)].join(', ') })
         const matchOn = i.matchOn ?? (object.slug === 'people' ? IDENTITY_SLUGS.people : object.slug === 'companies' ? IDENTITY_SLUGS.companies : null)
         const list = i.list ? await listOf(c, i.list) : null
-        if (list && list.objectId !== object.id) throw toolRefusal('invalid_input', `${list.title} holds records of another object.`)
+        if (list && list.objectId !== object.id) throw await refuse(c, 'invalid_input', 'crm_err_list_other_object', { list: list.title })
         const body = i.headerRow ? rows.slice(1) : rows
-        if (body.length > IMPORT_ROWS_MAX) throw toolRefusal('invalid_input', `${body.length} rows; at most ${IMPORT_ROWS_MAX} per import.`)
+        if (body.length > IMPORT_ROWS_MAX) throw await refuse(c, 'invalid_input', 'crm_err_import_too_many', { rows: body.length, max: IMPORT_ROWS_MAX })
         const members = await c.memberIds()
+        const locale = await toolLocale(c.ctx)
         const result = { rows: body.length, created: 0, updated: 0, failed: [] as Array<{ row: number; error: string }>, recordIds: [] as string[] }
         for (const [n, row] of body.entries()) {
           const line = n + 1 + (i.headerRow ? 1 : 0)
@@ -1565,10 +1572,10 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
               if (cell === '') return
               const a = attrs.find((x) => x.slug === s)!
               const parts = a.multi ? cell.split(';').map((p) => p.trim()).filter((p) => p !== '') : [cell]
-              const typed = parts.map((p) => cellValue(a, p))
+              const typed = parts.map((p) => cellValue(a, p, locale))
               values[s] = a.multi ? [...((values[s] as unknown[]) ?? []), ...typed] : typed[0]
             })
-            if (Object.keys(values).length === 0) throw new Error('The row is empty.')
+            if (Object.keys(values).length === 0) throw new Error(crmMessages.t('crm_err_row_empty', locale))
             const existing = matchOn && values[matchOn] !== undefined ? await matchRecord(c, attrs, matchOn, values) : null
             if (i.dryRun) {
               for (const [s, raw] of Object.entries(values)) {
@@ -1577,7 +1584,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
               }
               if (!existing) {
                 const missing = attrs.filter((a) => a.required && values[a.slug] === undefined)
-                if (missing.length) throw new Error(`${object.singular} needs ${missing.map((a) => a.slug).join(', ')}.`)
+                if (missing.length) throw new Error(crmMessages.t('crm_err_needs', locale, { object: object.singular, attributes: missing.map((a) => a.slug).join(', ') }))
               }
               if (existing) result.updated++
               else result.created++
@@ -1619,17 +1626,17 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
 }
 
 /** A CSV cell as the value a tool would take (structure: numbers, booleans, the rest as written). */
-function cellValue(a: Attribute, cell: string): unknown {
+function cellValue(a: Attribute, cell: string, locale: Locale): unknown {
   if (a.type === 'number' || a.type === 'currency') {
     const n = Number(cell)
-    if (cell === '' || !Number.isFinite(n)) throw new Error(`${a.slug}: "${cell}" is not a number (write 1234.5).`)
+    if (cell === '' || !Number.isFinite(n)) throw new Error(crmMessages.t('crm_err_not_number', locale, { slug: a.slug, cell }))
     return n
   }
   if (a.type === 'checkbox') {
     const v = cell.toLowerCase()
     if (['true', 'yes', '1'].includes(v)) return true
     if (['false', 'no', '0'].includes(v)) return false
-    throw new Error(`${a.slug}: "${cell}" is not true/false, yes/no or 1/0.`)
+    throw new Error(crmMessages.t('crm_err_not_boolean', locale, { slug: a.slug, cell }))
   }
   return cell
 }
