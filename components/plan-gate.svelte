@@ -14,5 +14,5 @@
   <h2 class="text-base font-medium">{m.crm_plan_title()}</h2>
   <p class="mt-1 text-sm text-muted-foreground">{m.crm_plan_body()}</p>
   <p class="mt-2 text-xs text-muted-foreground">{message}</p>
-  <Button href={resolve('/settings/members')} variant="outline" size="sm" class="mt-4" data-testid="crm-plan-upgrade">{m.crm_plan_upgrade()}</Button>
+  <Button href={resolve('/settings/members')} variant="outline" class="mt-4" data-testid="crm-plan-upgrade">{m.crm_plan_upgrade()}</Button>
 </section>

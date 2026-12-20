@@ -176,10 +176,10 @@
         {searchRecords}
       >
         {#snippet actions()}
-          <Button type="button" size="sm" variant="outline" onclick={() => (adding = true)} data-testid="crm-record-add-to-list">
+          <Button type="button" variant="outline" onclick={() => (adding = true)} data-testid="crm-record-add-to-list">
             <ListPlus class="size-3.5" aria-hidden="true" />{m.crm_add_to_list()}
           </Button>
-          <Button type="button" size="sm" variant="ghost" onclick={() => (deleting = true)} data-testid="crm-record-delete">
+          <Button type="button" variant="ghost" onclick={() => (deleting = true)} data-testid="crm-record-delete">
             <Trash2 class="size-3.5" aria-hidden="true" />{m.crm_delete()}
           </Button>
         {/snippet}

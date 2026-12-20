@@ -47,10 +47,10 @@
         <input type="checkbox" name="keepSyncing" class="size-4" checked={s.keepSyncing} />{m.crm_sync_keep()}
       </label>
       {#if s.on}
-        <Button type="submit" name="on" value="true" size="sm" variant="outline">{m.crm_save()}</Button>
-        <Button type="submit" name="on" value="false" size="sm" variant="ghost" data-testid="crm-sync-off">{m.crm_sync_turn_off()}</Button>
+        <Button type="submit" name="on" value="true" variant="outline">{m.crm_save()}</Button>
+        <Button type="submit" name="on" value="false" variant="ghost" data-testid="crm-sync-off">{m.crm_sync_turn_off()}</Button>
       {:else}
-        <Button type="submit" name="on" value="true" size="sm" data-testid="crm-sync-on">{m.crm_sync_turn_on()}</Button>
+        <Button type="submit" name="on" value="true" data-testid="crm-sync-on">{m.crm_sync_turn_on()}</Button>
       {/if}
     </form>
     <p class="mt-1 text-xs text-muted-foreground">{m.crm_sync_keep_help()}</p>
@@ -73,7 +73,7 @@
 
     {#if sync.canManage}
       <form method="post" action="?/syncRunNow" use:enhance class="mt-4 flex flex-wrap items-center gap-3">
-        <Button type="submit" size="sm" variant="outline" data-testid="crm-sync-now"><RefreshCw class="size-4" aria-hidden="true" />{m.crm_sync_now()}</Button>
+        <Button type="submit" variant="outline" data-testid="crm-sync-now"><RefreshCw class="size-4" aria-hidden="true" />{m.crm_sync_now()}</Button>
         {#if done}
           <span class="text-xs text-muted-foreground" data-testid="crm-sync-done">{m.crm_sync_done({ created: done.created, updated: done.updated, pushed: done.pushed, errors: done.errors })}</span>
         {/if}

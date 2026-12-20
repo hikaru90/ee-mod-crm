@@ -118,7 +118,7 @@
                 <Input id={`title-${a.id}`} name="title" value={a.title} required maxlength={100} dictation={false} class="h-8 w-56" />
               </div>
               <label class="flex h-8 items-center gap-2 text-sm"><input type="checkbox" name="required" class="size-4" checked={a.required} />{m.crm_field_required()}</label>
-              <Button type="submit" size="sm" variant="outline">{m.crm_save()}</Button>
+              <Button type="submit" variant="outline">{m.crm_save()}</Button>
             </form>
             {#if !a.locked}
               <form method="post" action="?/attributeArchive" use:enhance class="mt-2">
@@ -258,7 +258,7 @@
               </div>
             </div>
           {/if}
-          <Button type="submit" size="sm" class="self-start" data-testid="crm-field-new-submit">{m.crm_field_add()}</Button>
+          <Button type="submit" class="self-start" data-testid="crm-field-new-submit">{m.crm_field_add()}</Button>
         </form>
       </section>
     {/if}

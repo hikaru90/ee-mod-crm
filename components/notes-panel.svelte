@@ -71,7 +71,7 @@
   <form class="flex flex-col gap-2 rounded-lg border border-border bg-card p-3" onsubmit={add}>
     <Input bind:value={title} placeholder={m.crm_note_title_placeholder()} maxlength={200} dictation={false} aria-label={m.crm_note_title()} />
     <Textarea bind:value={body} rows={3} placeholder={m.crm_note_body_placeholder()} aria-label={m.crm_note_body()} data-testid="crm-note-body" />
-    <Button type="submit" size="sm" class="self-start" disabled={busy || body.trim() === ''} data-testid="crm-note-add">{m.crm_note_add()}</Button>
+    <Button type="submit" class="self-start" disabled={busy || body.trim() === ''} data-testid="crm-note-add">{m.crm_note_add()}</Button>
   </form>
 
   {#if shown}<ErrorNotice class="text-xs" error={shown.error} agent={shown.agent} attempted={shown.attempted} />{/if}
@@ -84,8 +84,8 @@
             <Input bind:value={editTitle} placeholder={m.crm_note_title_placeholder()} maxlength={200} dictation={false} aria-label={m.crm_note_title()} />
             <Textarea bind:value={editBody} rows={4} aria-label={m.crm_note_body()} />
             <div class="flex gap-2">
-              <Button type="submit" size="sm" disabled={busy || editBody.trim() === ''}>{m.crm_save()}</Button>
-              <Button type="button" size="sm" variant="outline" onclick={() => (editing = null)}>{m.crm_cancel()}</Button>
+              <Button type="submit" disabled={busy || editBody.trim() === ''}>{m.crm_save()}</Button>
+              <Button type="button" variant="outline" onclick={() => (editing = null)}>{m.crm_cancel()}</Button>
             </div>
           </form>
         {:else}
