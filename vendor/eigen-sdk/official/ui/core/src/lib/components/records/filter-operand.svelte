@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from '../ui/button'
   import * as Popover from '../ui/popover'
   import { m } from '../../paraglide/messages.js'
   import OptionPicker from './editors/option-picker.svelte'
@@ -93,19 +94,17 @@
 {:else if kind === 'options'}
   <div class="flex flex-wrap gap-1" role="group" aria-label={m.records_filter_value({ attribute: attribute.title })}>
     {#each choices as choice (choice.id)}
-      <button
-        type="button"
-        class={[
-          'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs',
-          ids.includes(choice.id) ? 'border-foreground/40 bg-muted text-foreground' : 'border-border text-muted-foreground hover:text-foreground',
-        ]}
+      <Button
+        variant={ids.includes(choice.id) ? 'secondary' : 'ghost'}
+        size="xs"
+        class={ids.includes(choice.id) ? '' : 'text-muted-foreground'}
         aria-pressed={ids.includes(choice.id)}
         onclick={() => toggle(choice.id)}
         data-testid="records-filter-option"
         data-id={choice.id}
       >
         <span class="size-1.5 rounded-full" style:background-color={TONE[choice.color]} aria-hidden="true"></span>{choice.title}
-      </button>
+      </Button>
     {/each}
   </div>
 {:else if kind === 'refs' && search}

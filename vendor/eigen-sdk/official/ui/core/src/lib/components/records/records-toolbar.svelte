@@ -8,11 +8,12 @@
   import Users from '@lucide/svelte/icons/users'
   import X from '@lucide/svelte/icons/x'
   import { tick, type Snippet } from 'svelte'
+  import { Button } from '../ui/button'
   import * as Popover from '../ui/popover'
   import { m } from '../../paraglide/messages.js'
   import FilterOperand from './filter-operand.svelte'
   import { operatorLabel } from './format'
-  import { FIELD, GHOST_BUTTON, MENU_ITEM, SELECT, TOOL_BUTTON } from './styles'
+  import { FIELD, MENU_ITEM, SELECT, TOOL_BUTTON } from './styles'
   import TypeIcon from './type-icon.svelte'
   import type { FilterClause, FilterOperator, RecordAttribute, SavedView, SearchMembers, SearchRecords, SortClause, ViewKind, ViewState } from './types'
   import { attributeOf, clauseIsComplete, newClause, OPERATORS_BY_TYPE, toggleColumn, viewsDiffer, withOperator } from './view'
@@ -189,16 +190,13 @@
 
 <div class="flex flex-col gap-2" data-testid="records-toolbar">
   <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-    <div class="flex min-w-0 items-center gap-1 overflow-x-auto" role="tablist" aria-label={m.records_views()}>
+    <div class="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-0.5" role="tablist" aria-label={m.records_views()}>
       {#each views as v (v.id)}
-        <button
-          type="button"
+        <Button
+          variant={v.id === activeViewId ? 'secondary' : 'ghost'}
           role="tab"
           aria-selected={v.id === activeViewId}
-          class={[
-            'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium',
-            v.id === activeViewId ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-          ]}
+          class={v.id === activeViewId ? '' : 'text-muted-foreground hover:text-foreground'}
           onclick={() => onSelectView(v.id)}
           title={v.shared ? m.records_shared() : undefined}
           data-testid="records-view-tab"
@@ -207,7 +205,7 @@
           {#if v.kind === 'board'}<Kanban class="size-3.5" aria-hidden="true" />{:else}<Table2 class="size-3.5" aria-hidden="true" />{/if}
           {v.name}
           {#if v.shared}<Users class="size-3 opacity-70" aria-label={m.records_shared()} />{/if}
-        </button>
+        </Button>
       {/each}
     </div>
     {#if count !== null}
@@ -219,26 +217,28 @@
   </div>
 
   <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-    <div class="inline-flex h-7 items-center rounded-full border border-border bg-card p-0.5" role="group" aria-label={m.records_layout()}>
-      <button
-        type="button"
-        class={['inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs', view.kind === 'table' ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground']}
+    <div class="inline-flex h-7 items-center gap-0.5 rounded-full bg-muted p-0.5" role="group" aria-label={m.records_layout()}>
+      <Button
+        variant={view.kind === 'table' ? 'secondary' : 'ghost'}
+        size="xs"
+        class={view.kind === 'table' ? '' : 'font-normal text-muted-foreground hover:text-foreground'}
         aria-pressed={view.kind === 'table'}
         onclick={() => setKind('table')}
         data-testid="records-kind-table"
       >
         <Table2 class="size-3.5" aria-hidden="true" />{m.records_view_table()}
-      </button>
-      <button
-        type="button"
-        class={['inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs', view.kind === 'board' ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground']}
+      </Button>
+      <Button
+        variant={view.kind === 'board' ? 'secondary' : 'ghost'}
+        size="xs"
+        class={view.kind === 'board' ? '' : 'font-normal text-muted-foreground hover:text-foreground'}
         aria-pressed={view.kind === 'board'}
         disabled={statusAttributes.length === 0}
         onclick={() => setKind('board')}
         data-testid="records-kind-board"
       >
         <Kanban class="size-3.5" aria-hidden="true" />{m.records_view_board()}
-      </button>
+      </Button>
     </div>
 
     <!-- Filter -->
@@ -276,15 +276,16 @@
                     onchange={(value) => setClause(i, { ...clause, value })}
                   />
                 </div>
-                <button
-                  type="button"
-                  class="{GHOST_BUTTON} h-7"
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="text-muted-foreground"
                   onclick={() => removeClause(i)}
                   aria-label={m.records_remove_filter({ attribute: attribute.title })}
                   data-testid="records-filter-remove"
                 >
                   <X class="size-3.5" aria-hidden="true" />
-                </button>
+                </Button>
               </li>
             {/each}
           </ul>
@@ -346,23 +347,24 @@
                   <option value="asc">{m.records_ascending()}</option>
                   <option value="desc">{m.records_descending()}</option>
                 </select>
-                <button
-                  type="button"
-                  class="{GHOST_BUTTON} h-7"
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="text-muted-foreground"
                   onclick={() => change({ sorts: view.sorts.filter((_, j) => j !== i) })}
                   aria-label={m.records_remove_sort()}
                 >
                   <X class="size-3.5" aria-hidden="true" />
-                </button>
+                </Button>
               </li>
             {/each}
           </ul>
         {:else}
           <p class="px-1 text-xs text-muted-foreground">{m.records_no_sorts()}</p>
         {/if}
-        <button type="button" class="{GHOST_BUTTON} self-start" onclick={addSort} data-testid="records-sort-add">
+        <Button variant="ghost" size="xs" class="self-start text-muted-foreground" onclick={addSort} data-testid="records-sort-add">
           <Plus class="size-3.5" aria-hidden="true" />{m.records_add_sort()}
-        </button>
+        </Button>
       </Popover.Content>
     </Popover.Root>
 
@@ -418,12 +420,10 @@
         <span class="hidden text-xs text-muted-foreground sm:inline">{m.records_unsaved()}</span>
         {#if saved && onSaveView}
           {@const save = onSaveView}
-          <button
-            type="button"
-            class="inline-flex h-7 items-center rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/85 disabled:opacity-50"
+          <Button
             disabled={saving}
             onclick={() => run(() => save(view))}
-            data-testid="records-save-view">{m.records_save_view()}</button
+            data-testid="records-save-view">{m.records_save_view()}</Button
           >
         {/if}
         {#if onSaveAsNew}
@@ -441,12 +441,11 @@
                   {m.records_shared()}
                 </label>
                 <div class="flex justify-end gap-1.5">
-                  <button type="button" class={GHOST_BUTTON} onclick={() => (saveAsOpen = false)}>{m.records_cancel()}</button>
-                  <button
+                  <Button variant="ghost" size="xs" class="text-muted-foreground" onclick={() => (saveAsOpen = false)}>{m.records_cancel()}</Button>
+                  <Button
                     type="submit"
-                    class="inline-flex h-7 items-center rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50"
                     disabled={saving || !newName.trim()}
-                    data-testid="records-new-view-save">{m.records_save()}</button
+                    data-testid="records-new-view-save">{m.records_save()}</Button
                   >
                 </div>
               </form>

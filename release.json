@@ -1,6 +1,6 @@
 {
   "id": "crm",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "coreApi": "^1.12.0",
   "mounts": [{ "prefix": "/m/crm", "kind": "page" }]
 }

@@ -6,6 +6,7 @@
   import Loader from '@lucide/svelte/icons/loader'
   import X from '@lucide/svelte/icons/x'
   import { tick, type Snippet } from 'svelte'
+  import { Button } from '../ui/button'
   import * as Popover from '../ui/popover'
   import UserAvatar from '../user-avatar.svelte'
   import { m } from '../../paraglide/messages.js'
@@ -535,11 +536,10 @@
     {/if}
     {#if hasMore && !loading}
       <div class="sticky left-0 px-2 py-2">
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs font-medium text-foreground hover:bg-muted"
+        <Button
+          variant="outline"
           onclick={loadMore}
-          data-testid="records-load-more">{m.records_load_more()}</button
+          data-testid="records-load-more">{m.records_load_more()}</Button
         >
       </div>
     {/if}
@@ -560,15 +560,16 @@
       >
         <span class="pr-2 tabular-nums" data-testid="records-selected-count">{m.records_selected_count({ count: selected.length })}</span>
         {#if bulkActions}{@render bulkActions(selected)}{/if}
-        <button
-          type="button"
-          class="grid size-7 place-items-center rounded-full hover:bg-primary-foreground/15"
+        <Button
+          variant="ghost"
+          size="icon"
+          class="hover:bg-primary-foreground/15 hover:text-primary-foreground"
           onclick={() => (selected = [])}
           aria-label={m.records_clear_selection()}
           data-testid="records-clear-selection"
         >
           <X class="size-3.5" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </div>
   {/if}

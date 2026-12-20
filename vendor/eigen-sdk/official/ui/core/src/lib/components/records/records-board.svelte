@@ -1,11 +1,11 @@
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus'
   import { tick } from 'svelte'
+  import { Button } from '../ui/button'
   import UserAvatar from '../user-avatar.svelte'
   import { m } from '../../paraglide/messages.js'
   import ValueDisplay from './editors/value-display.svelte'
   import { formatCurrency, formatNumber, TONE } from './format'
-  import { GHOST_BUTTON } from './styles'
   import TypeIcon from './type-icon.svelte'
   import type { RecordAttribute, RecordRow, Stage } from './types'
   import { attributeOf } from './view'
@@ -250,15 +250,16 @@
       {#if onAdd && column.stage}
         {@const stage = column.stage}
         <div class="px-1.5 pb-2">
-          <button
-            type="button"
-            class="{GHOST_BUTTON} w-full"
+          <Button
+            variant="ghost"
+            size="xs"
+            class="w-full text-muted-foreground"
             onclick={() => onAdd(stage.id)}
             aria-label={m.records_board_add_to({ stage: stage.title })}
             data-testid="records-board-add"
           >
             <Plus class="size-3.5" aria-hidden="true" />{m.records_board_add()}
-          </button>
+          </Button>
         </div>
       {/if}
     </section>

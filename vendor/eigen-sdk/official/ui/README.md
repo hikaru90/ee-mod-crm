@@ -45,6 +45,7 @@ shim implementations (`core/manifest.json`). The release build still uses the re
 | `page`                                     | `$app/state` (island shim)               |
 | `PageFrame`                                | `$lib/components/page/page-frame.svelte` |
 | `PageHeader`                               | `$lib/components/page/page-header.svelte` |
+| `PageTitle` (the 64px title row alone)     | `$lib/components/page/page-title.svelte` |
 | `Popover` (namespace)                      | `$lib/components/ui/popover`             |
 | `enterSends`                               | `$lib/components/keys/enter-sends`       |
 | `VoiceDictation`                           | `$lib/voice/voice-dictation.svelte`      |
@@ -120,3 +121,4 @@ client; Contacts and Drive tables can follow. All from `$lib/components/records`
 | view model types (`RecordAttribute`, `RecordRow`, `RecordValue`, `ValueOf`, `AttributeConfigs`, `ViewState`, `SavedView`, `ViewColumn`, `FilterClause`, `FilterOperator`, `FilterValue`, `SortClause`, `Stage`, `SelectOption`, `MemberRef`, `RecordRef`, `TimelineItem`, `AttributeSuggestion`, `RecordListEntry`, `RelatedGroup`, `SearchMembers`, `SearchRecords`, …) and `ATTRIBUTE_TYPES`, `FILTER_OPERATORS`, `RECORD_COLORS`, `TIMELINE_KINDS` | `records/types.ts` |
 | `OPERATORS_BY_TYPE`, `UNARY_OPERATORS`, `operandKind`, `newClause`, `withOperator`, `clauseIsComplete`, `matches`, `compareValues`, `applyView`, `sortBy`, `moveColumn`, `toggleColumn`, `resizeColumn`, `viewsDiffer` | `records/view.ts` (the filter/sort rules; the records query takes the same clauses) |
 | `formatCurrency`, `formatDate`, `operatorLabel`, `valueText`, `RECORD_TONE` | `records/format.ts` |
+| `Select`, `Switch`, `Command`, `ToggleGroup`, `Field`, `ButtonGroup`, `Badge` (shadcn-svelte registry parts), `GuestSuggestion` | `$lib/components/ui/*`, `$lib/components/event-form/email-guest` |

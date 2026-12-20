@@ -9,11 +9,8 @@ export const MENU_ITEM =
 
 /** A quiet pill control of the toolbar (Filter, Sort, Fields). */
 export const TOOL_BUTTON =
-  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none aria-expanded:bg-muted'
+  'surface-light inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
 
-/** A small borderless control (icon buttons, "Add" on the board). */
-export const GHOST_BUTTON =
-  'inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
 
 /** A plain field inside a popover (filter operands, view name). */
 export const FIELD =

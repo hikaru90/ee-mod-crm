@@ -3,11 +3,11 @@
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import X from '@lucide/svelte/icons/x'
   import { tick } from 'svelte'
+  import { Button } from '../ui/button'
   import { m } from '../../paraglide/messages.js'
   import EditPopover from './editors/edit-popover.svelte'
   import ValueDisplay from './editors/value-display.svelte'
   import { valueText } from './format'
-  import { GHOST_BUTTON } from './styles'
   import TypeIcon from './type-icon.svelte'
   import type { AttributeSuggestion, RecordAttribute, RecordRow, RecordValue, SearchMembers, SearchRecords } from './types'
 
@@ -116,26 +116,28 @@
               <div class="ml-auto flex items-center gap-1">
               {#if onAcceptSuggestion}
                 {@const accept = onAcceptSuggestion}
-                <button
-                  type="button"
-                  class="{GHOST_BUTTON} text-foreground"
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  class="text-foreground"
                   onclick={() => guard(() => accept(suggestion))}
                   data-testid="record-suggestion-accept"
                 >
                   <Check class="size-3.5" aria-hidden="true" />{m.records_accept()}
-                </button>
+                </Button>
               {/if}
               {#if onDismissSuggestion}
                 {@const dismiss = onDismissSuggestion}
-                <button
-                  type="button"
-                  class={GHOST_BUTTON}
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  class="text-muted-foreground"
                   onclick={() => guard(() => dismiss(suggestion))}
                   aria-label={m.records_dismiss()}
                   data-testid="record-suggestion-dismiss"
                 >
                   <X class="size-3.5" aria-hidden="true" />
-                </button>
+                </Button>
               {/if}
               </div>
             </div>

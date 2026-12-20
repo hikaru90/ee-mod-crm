@@ -3,6 +3,7 @@
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import Plus from '@lucide/svelte/icons/plus'
   import X from '@lucide/svelte/icons/x'
+  import { Button } from '../ui/button'
   import { m } from '../../paraglide/messages.js'
   import { moveRow, newRow, type AgendaRow } from './agenda-rows'
 
@@ -20,7 +21,7 @@
       ? 'h-8 rounded-md border border-white/15 bg-white/5 px-2 text-sm text-neutral-50 placeholder:text-neutral-500'
       : 'h-8 rounded-md border border-input bg-background px-2 text-sm',
   )
-  const icon = $derived(dark ? 'text-neutral-400 hover:text-white disabled:opacity-30' : 'text-muted-foreground hover:text-foreground disabled:opacity-30')
+  const icon = $derived(dark ? 'text-neutral-400 hover:bg-white/10 hover:text-white disabled:opacity-30' : 'text-muted-foreground disabled:opacity-30')
 
   function add() {
     rows = [...rows, newRow()]
@@ -55,25 +56,27 @@
         aria-label={m.calls_agenda_point_minutes({ n: i + 1 })}
         data-testid="agenda-field-minutes"
       />
-      <button type="button" class={icon} disabled={i === 0} aria-label={m.calls_agenda_move_up()} onclick={() => move(i, -1)}
-        ><ArrowUp class="size-3.5" /></button
+      <Button variant="ghost" size="icon-xs" class={icon} disabled={i === 0} aria-label={m.calls_agenda_move_up()} onclick={() => move(i, -1)}
+        ><ArrowUp class="size-3.5" /></Button
       >
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-xs"
         class={icon}
         disabled={i === rows.length - 1}
         aria-label={m.calls_agenda_move_down()}
-        onclick={() => move(i, 1)}><ArrowDown class="size-3.5" /></button
+        onclick={() => move(i, 1)}><ArrowDown class="size-3.5" /></Button
       >
-      <button type="button" class={icon} aria-label={m.calls_agenda_remove_point()} onclick={() => remove(i)}
-        ><X class="size-3.5" /></button
+      <Button variant="ghost" size="icon-xs" class={icon} aria-label={m.calls_agenda_remove_point()} onclick={() => remove(i)}
+        ><X class="size-3.5" /></Button
       >
     </div>
   {/each}
-  <button
-    type="button"
-    class={['inline-flex items-center gap-1 self-start text-xs font-medium', dark ? 'text-neutral-300 hover:text-white' : 'text-muted-foreground hover:text-foreground']}
+  <Button
+    variant="ghost"
+    size="xs"
+    class={['self-start', dark ? 'text-neutral-300 hover:bg-white/10 hover:text-white' : 'text-muted-foreground']}
     data-testid="agenda-field-add"
-    onclick={add}><Plus class="size-3.5" /> {m.calls_agenda_add_point()}</button
+    onclick={add}><Plus class="size-3.5" /> {m.calls_agenda_add_point()}</Button
   >
 </div>

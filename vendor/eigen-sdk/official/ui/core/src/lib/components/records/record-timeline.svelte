@@ -6,6 +6,7 @@
   import SquareCheckBig from '@lucide/svelte/icons/square-check-big'
   import StickyNote from '@lucide/svelte/icons/sticky-note'
   import Video from '@lucide/svelte/icons/video'
+  import { Button } from '../ui/button'
   import { m } from '../../paraglide/messages.js'
   import { dayLabel, formatTime, localDay, timelineKindLabel } from './format'
   import type { TimelineItem } from './types'
@@ -95,11 +96,11 @@
     {/each}
   {/if}
   {#if hasMore && !loading && onLoadMore}
-    <button
-      type="button"
-      class="self-start rounded-full border border-border px-3 py-1 text-xs font-medium text-foreground hover:bg-muted"
+    <Button
+      variant="outline"
+      class="self-start"
       onclick={() => onLoadMore()}
-      data-testid="record-timeline-more">{m.records_load_more()}</button
+      data-testid="record-timeline-more">{m.records_load_more()}</Button
     >
   {/if}
 </div>

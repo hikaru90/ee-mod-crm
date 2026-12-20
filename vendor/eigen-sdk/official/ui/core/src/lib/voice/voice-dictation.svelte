@@ -6,6 +6,7 @@
   import { onDestroy, onMount } from 'svelte'
   import { page } from '$app/state'
   import ErrorNotice from '../components/error-notice.svelte'
+  import { Button } from '../components/ui/button'
   import { m } from '../paraglide/messages.js'
   import {
     DICTATION_MISSING_MESSAGE,
@@ -145,6 +146,11 @@
   const iconButton = $derived(
     `grid ${box} shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`,
   )
+  // The same control as a shadcn Button (the variant draws shape + hover); iconButton stays for the
+  // buttons that need use:focusOnMount, which a component cannot take.
+  const iconControl = $derived(
+    `${box} shrink-0 text-muted-foreground disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40`,
+  )
 </script>
 
 {#snippet waveform(dim: boolean)}
@@ -169,9 +175,10 @@
 {/snippet}
 
 {#if !showBar}
-  <button
-    type="button"
-    class="{iconButton} {className}"
+  <Button
+    variant="ghost"
+    size="icon"
+    class="{iconControl} {className}"
     disabled={disabled || view.phase === 'starting'}
     aria-disabled={unavailable ? 'true' : undefined}
     aria-label={m.voice_dictate()}
@@ -184,7 +191,7 @@
     {:else}
       <Mic class="size-4" aria-hidden="true" />
     {/if}
-  </button>
+  </Button>
 {:else}
   <div
     class="flex min-w-0 flex-1 items-center gap-2 {className}"
@@ -211,16 +218,17 @@
         <X class="size-4" aria-hidden="true" />
       </button>
     {:else if view.phase === 'recording'}
-      <button
-        type="button"
-        class={iconButton}
+      <Button
+        variant="ghost"
+        size="icon"
+        class={iconControl}
         aria-label={m.voice_discard_recording()}
         title={m.voice_discard_recording()}
         data-testid="{testid}-discard"
         onclick={() => session?.discard()}
       >
         <X class="size-4" aria-hidden="true" />
-      </button>
+      </Button>
       {#if view.staleMicrophoneCleared}
         <span
           class="min-w-0 shrink truncate text-xs text-muted-foreground"
@@ -269,16 +277,17 @@
         >
       </div>
       {@render waveform(true)}
-      <button
-        type="button"
-        class={iconButton}
+      <Button
+        variant="ghost"
+        size="icon"
+        class={iconControl}
         aria-label={m.voice_cancel_transcription()}
         title={m.voice_cancel_transcription()}
         data-testid="{testid}-cancel"
         onclick={() => session?.discard()}
       >
         <X class="size-4" aria-hidden="true" />
-      </button>
+      </Button>
     {:else if failure}
       <ErrorNotice
         class="min-w-0 flex-1 pl-1 text-xs leading-5"
@@ -288,15 +297,15 @@
         attempted="Recording and transcribing a voice message (dictation, POST /api/voice/transcribe)"
       />
       {#if failure.retryable}
-        <button
-          type="button"
-          use:focusOnMount
-          class="h-7 shrink-0 cursor-pointer rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+        <!-- A Button passes an attachment through to its element (use: needs a plain element). -->
+        <Button
+          {@attach (node: HTMLElement) => focusOnMount(node)}
+          class="shrink-0"
           data-testid="{testid}-retry"
           onclick={() => void session?.retry()}
           >{failure.reason === 'interrupted' || failure.reason === 'recorder'
             ? m.voice_use_recording()
-            : m.voice_retry()}</button
+            : m.voice_retry()}</Button
         >
       {/if}
       <button

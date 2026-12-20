@@ -767,6 +767,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calendar.call_notes": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
   "calendar.connect_start": {
     input: {
       "provider": "google" | "microsoft"
@@ -1072,10 +1078,24 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calls.invite_members": {
+    input: {
+      "call_id": string
+      "user_ids": Array<string>
+    }
+    output: unknown
+  }
   "calls.list": {
     input: {
       "include_cancelled"?: boolean
       "limit"?: number
+    }
+    output: unknown
+  }
+  "calls.mute": {
+    input: {
+      "call_id": string
+      "user_id": string
     }
     output: unknown
   }
@@ -1133,6 +1153,16 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calls.settings_get": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "calls.settings_set": {
+    input: {
+      "noise_suppression": boolean
+    }
+    output: unknown
+  }
   "calls.start": {
     input: {
       "context_id"?: string
@@ -1143,6 +1173,12 @@ export type CoreApiTools = {
     output: unknown
   }
   "calls.transcript_delete": {
+    input: {
+      "call_id": string
+    }
+    output: unknown
+  }
+  "calls.transcript_read": {
     input: {
       "call_id": string
     }
@@ -2308,6 +2344,19 @@ export type CoreApiTools = {
       "object"?: string
     }
     output: unknown
+  }
+  "dashboard.greeting": {
+    input: {
+      "day": string
+      "part": "morning" | "afternoon" | "evening"
+    }
+    output: ({
+      "line": string
+      "status": "written"
+      "writtenAt": string
+    }) | ({
+      "status": "no_ai"
+    })
   }
   "dashboard.inbox": {
     input: Record<string, never>
@@ -4874,6 +4923,20 @@ export type CoreApiTools = {
       "company"?: boolean
       "limit"?: number
       "query": string
+    }
+    output: unknown
+  }
+  "email.reply_suggestion_dismiss": {
+    input: {
+      "draftId": string
+      "version": number
+    }
+    output: unknown
+  }
+  "email.reply_suggestion_use": {
+    input: {
+      "draftId": string
+      "version": number
     }
     output: unknown
   }
@@ -9837,6 +9900,26 @@ export type CoreApiTools = {
       }>
     }
   }
+  "shell.attention": {
+    input: Record<string, never>
+    output: {
+      "attention": Array<{
+        "module": "website"
+        "reasons": Array<{
+          "kind": "app_failed" | "certificate_failing"
+          "subject": string
+        }>
+      }>
+      "counts": Array<{
+        "count": number
+        "module": "messages" | "email" | "calls" | "calendar"
+      }>
+      "failed": Array<{
+        "error": string
+        "module": string
+      }>
+    }
+  }
   "substrate.app_remove": {
     input: {
       "name": string
@@ -9877,6 +9960,10 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "support.ai_readiness": {
+    input: Record<string, never>
+    output: unknown
+  }
   "support.booking_pages": {
     input: Record<string, never>
     output: unknown
@@ -9888,7 +9975,10 @@ export type CoreApiTools = {
     output: {
       "conversation": {
         "area": string | null
+        "box": string | null
         "closedAt": string | null
+        "company": string | null
+        "companyName": string | null
         "consentAt": string | null
         "email": string | null
         "escalatedAt": string | null
@@ -9902,10 +9992,15 @@ export type CoreApiTools = {
         "language": string | null
         "lastMessageAt": string
         "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "plan": ("pro" | "free") | null
         "siteId": string
         "startedAt": string
         "state": "open" | "waiting" | "with_person" | "closed"
         "tier": "visitor" | "user" | "pro"
+        "visitorIdentity": ({
+          "email": string | null
+          "name": string | null
+        }) | null
       }
     }
   }
@@ -9920,13 +10015,17 @@ export type CoreApiTools = {
       "areas"?: Array<string>
       "limit"?: number
       "moods"?: Array<"calm" | "unsure" | "annoyed" | "angry">
+      "siteIds"?: Array<string>
       "states"?: Array<"open" | "waiting" | "with_person" | "closed">
       "tiers"?: Array<"visitor" | "user" | "pro">
     }
     output: {
       "conversations": Array<{
         "area": string | null
+        "box": string | null
         "closedAt": string | null
+        "company": string | null
+        "companyName": string | null
         "consentAt": string | null
         "email": string | null
         "escalatedAt": string | null
@@ -9940,10 +10039,15 @@ export type CoreApiTools = {
         "language": string | null
         "lastMessageAt": string
         "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "plan": ("pro" | "free") | null
         "siteId": string
         "startedAt": string
         "state": "open" | "waiting" | "with_person" | "closed"
         "tier": "visitor" | "user" | "pro"
+        "visitorIdentity": ({
+          "email": string | null
+          "name": string | null
+        }) | null
       }>
       "people": Record<string, string>
     }
@@ -10011,7 +10115,10 @@ export type CoreApiTools = {
     output: {
       "conversation": {
         "area": string | null
+        "box": string | null
         "closedAt": string | null
+        "company": string | null
+        "companyName": string | null
         "consentAt": string | null
         "email": string | null
         "escalatedAt": string | null
@@ -10025,10 +10132,15 @@ export type CoreApiTools = {
         "language": string | null
         "lastMessageAt": string
         "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "plan": ("pro" | "free") | null
         "siteId": string
         "startedAt": string
         "state": "open" | "waiting" | "with_person" | "closed"
         "tier": "visitor" | "user" | "pro"
+        "visitorIdentity": ({
+          "email": string | null
+          "name": string | null
+        }) | null
       }
     }
   }
@@ -10096,8 +10208,10 @@ export type CoreApiTools = {
   }
   "support.site_create": {
     input: {
-      "allowedOrigins": Array<string>
+      "allowedOrigins"?: Array<string>
+      "kind"?: "website" | "instances"
       "name": string
+      "passIssuer"?: string
     }
     output: unknown
   }
@@ -10117,6 +10231,7 @@ export type CoreApiTools = {
     input: {
       "allowedOrigins"?: Array<string>
       "name"?: string
+      "passIssuer"?: string
       "siteId": string
     }
     output: unknown
@@ -10184,7 +10299,10 @@ export type CoreApiTools = {
     output: {
       "conversation": {
         "area": string | null
+        "box": string | null
         "closedAt": string | null
+        "company": string | null
+        "companyName": string | null
         "consentAt": string | null
         "email": string | null
         "escalatedAt": string | null
@@ -10198,10 +10316,15 @@ export type CoreApiTools = {
         "language": string | null
         "lastMessageAt": string
         "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "plan": ("pro" | "free") | null
         "siteId": string
         "startedAt": string
         "state": "open" | "waiting" | "with_person" | "closed"
         "tier": "visitor" | "user" | "pro"
+        "visitorIdentity": ({
+          "email": string | null
+          "name": string | null
+        }) | null
       }
     }
   }
@@ -10305,6 +10428,25 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "traces.get": {
+    input: {
+      "at": string
+      "id": string
+    }
+    output: unknown
+  }
+  "traces.list": {
+    input: {
+      "kind"?: ("llm_call" | "tool_call" | "run" | "job" | "upgrade" | "module_run") | null
+      "limit"?: number
+      "outcome"?: ("ok" | "error" | "stopped" | "rolled_back") | null
+      "since"?: string | null
+      "until"?: string | null
+      "user_id"?: string | null
+      "who"?: string | null
+    }
+    output: unknown
+  }
   "traces.notice_get": {
     input: Record<string, never>
     output: unknown
@@ -10333,6 +10475,13 @@ export type CoreApiTools = {
     input: {
       "enabled": boolean
       "withdraw"?: boolean
+    }
+    output: unknown
+  }
+  "traces.stats": {
+    input: {
+      "since"?: string | null
+      "until"?: string | null
     }
     output: unknown
   }
@@ -10822,6 +10971,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calendar.add_call",
   "calendar.booking_pages",
   "calendar.bookings",
+  "calendar.call_notes",
   "calendar.connect_start",
   "calendar.connections_list",
   "calendar.create_booking_page",
@@ -10859,15 +11009,20 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calls.chat_read",
   "calls.end",
   "calls.invite_guests",
+  "calls.invite_members",
   "calls.list",
+  "calls.mute",
   "calls.recap_get",
   "calls.recap_todos",
   "calls.recap_todos_take",
   "calls.remove_guest",
   "calls.reschedule",
   "calls.schedule",
+  "calls.settings_get",
+  "calls.settings_set",
   "calls.start",
   "calls.transcript_delete",
+  "calls.transcript_read",
   "calls.transcript_summary",
   "calls.transcription_set",
   "chat-gateway.allowlist_add",
@@ -10949,6 +11104,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "crm.view_delete",
   "crm.view_update",
   "crm.views_list",
+  "dashboard.greeting",
   "dashboard.inbox",
   "dashboard.inbox_done",
   "dashboard.inbox_done_list",
@@ -11175,6 +11331,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.queue_retry_failed",
   "email.queue_status",
   "email.recipient_suggest",
+  "email.reply_suggestion_dismiss",
+  "email.reply_suggestion_use",
   "email.reputation_check",
   "email.reputation_get",
   "email.reputation_resume",
@@ -11516,6 +11674,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "settings.privacy_mode_get",
   "settings.privacy_mode_set",
   "settings.update",
+  "shell.attention",
   "substrate.app_remove",
   "substrate.backup_status",
   "substrate.domain_add",
@@ -11523,6 +11682,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "substrate.health",
   "substrate.secret_set",
   "substrate.status",
+  "support.ai_readiness",
   "support.booking_pages",
   "support.close",
   "support.conversation_get",
@@ -11563,12 +11723,15 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "trace_hub.list",
   "trace_hub.release_health",
   "trace_hub.stats",
+  "traces.get",
+  "traces.list",
   "traces.notice_get",
   "traces.notice_seen",
   "traces.sent_get",
   "traces.sent_list",
   "traces.settings_get",
   "traces.settings_set",
+  "traces.stats",
   "traces.withdraw",
   "web.fetch",
   "web.search",

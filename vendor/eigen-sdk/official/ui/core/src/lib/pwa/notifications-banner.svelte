@@ -170,7 +170,6 @@
           {variant === 'sidebar' ? m.pwa_banner_ask_sidebar() : m.pwa_banner_ask_floating()}
         </p>
         <Button
-          size="sm"
           class="mt-2"
           disabled={busy}
           onclick={turnOn}
@@ -202,13 +201,14 @@
       {/if}
     </div>
     {#if variant !== 'inline'}
-      <button
-        type="button"
-        class="-mt-1 -mr-1 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground"
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        class="-mt-1 -mr-1 shrink-0 text-muted-foreground"
         aria-label={m.pwa_banner_not_now()}
         title={m.pwa_banner_not_now()}
         data-testid="push-banner-dismiss"
-        onclick={dismiss}><X class="size-3.5" aria-hidden="true" /></button
+        onclick={dismiss}><X class="size-3.5" aria-hidden="true" /></Button
       >
     {/if}
   </div>

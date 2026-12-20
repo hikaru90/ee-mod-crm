@@ -14,7 +14,6 @@
   import { Tooltip } from 'bits-ui'
   import UserAvatar from '../components/user-avatar.svelte'
   import { presenceLabel } from '../messages/presence'
-  import PresenceDot from '../messages/presence-dot.svelte'
   import type { PresencePerson } from './company-presence.svelte'
 
   /**
@@ -84,16 +83,16 @@
               class={['relative flex shrink-0 items-center justify-center rounded-full shadow-sm', i > 0 && '-ml-1.5']}
               data-testid="{testid}-avatar"
             >
-              <UserAvatar name={p.name} image={p.image} size="xs" round testid="{testid}-picture" />
-              {#if told(p)}
-                <PresenceDot
-                  presence={p.presence}
-                  {now}
-                  size={9}
-                  class="absolute -right-0.5 -bottom-0.5"
-                  testid="{testid}-dot"
-                />
-              {/if}
+              <UserAvatar
+                name={p.name}
+                image={p.image}
+                size="xs"
+                round
+                presence={told(p) ? p.presence : null}
+                {now}
+                testid="{testid}-picture"
+                dotTestid="{testid}-dot"
+              />
             </span>
           {/each}
           {#if more > 0}

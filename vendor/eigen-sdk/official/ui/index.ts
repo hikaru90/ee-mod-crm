@@ -305,3 +305,25 @@ export {
   type ViewKind,
   type ViewState,
 } from './core/src/lib/components/records'
+// ── appended (the one title slot, owner 2026-12-20) ───────────────────────────────────────────
+/**
+ * The title row alone (mark, h1, "?", status pill, actions): the pane's first 64px row. A module
+ * with a second sidebar (Messages' conversation list) heads that sidebar with it (`class="px-6"`
+ * plus a hairline) so its title sits exactly where `PageHeader` puts every other area's.
+ */
+export { default as PageTitle } from './core/src/lib/components/page/page-title.svelte'
+// ── appended (calendar redesign, owner 2026-12-19): shadcn-svelte's own parts, the standard library ──
+/**
+ * The registry components a form or settings page composes from (https://www.shadcn-svelte.com/docs/components):
+ * Select (drop-downs), Switch, Command (+ Popover: the combobox), Toggle Group, Field (label, description,
+ * separator, horizontal rows), Button Group, Badge. Inside a Dialog (z-[60]) give Select/Popover content
+ * `class="z-[70]"`. The guest picker's contacts answer is `GuestSuggestion` (email.recipient_suggest's shape).
+ */
+export * as Select from './core/src/lib/components/ui/select'
+export { Switch } from './core/src/lib/components/ui/switch'
+export * as Command from './core/src/lib/components/ui/command'
+export * as ToggleGroup from './core/src/lib/components/ui/toggle-group'
+export * as Field from './core/src/lib/components/ui/field'
+export * as ButtonGroup from './core/src/lib/components/ui/button-group'
+export { Badge } from './core/src/lib/components/ui/badge'
+export type { GuestSuggestion } from './core/src/lib/components/event-form/email-guest'

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from '../../ui/button'
   import { m } from '../../../paraglide/messages.js'
   import type { RecordAttribute, RecordValue, Ref, SearchMembers, SearchRecords } from '../types'
   import OptionPicker from './option-picker.svelte'
@@ -200,15 +201,16 @@
       <p class="px-2 text-xs text-destructive" role="alert">{m.records_invalid_value({ attribute: attribute.title })}</p>
     {/if}
     {#if attribute.type === 'date' && draft}
-      <button
-        type="button"
-        class="self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+      <Button
+        variant="ghost"
+        size="xs"
+        class="self-start text-muted-foreground"
         onpointerdown={(e) => e.preventDefault()}
         onclick={() => {
           finished = true
           oncommit(null)
           onclose()
-        }}>{m.records_clear()}</button
+        }}>{m.records_clear()}</Button
       >
     {/if}
   </div>

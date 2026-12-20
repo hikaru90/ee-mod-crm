@@ -1,6 +1,7 @@
 <script lang="ts">
   import { RECORD_TABS, type RecordTab } from './types'
   import type { Snippet } from 'svelte'
+  import { Button } from '../ui/button'
   import UserAvatar from '../user-avatar.svelte'
   import { m } from '../../paraglide/messages.js'
   import RecordFields from './record-fields.svelte'
@@ -103,22 +104,19 @@
 
   <RecordHighlights {record} attributes={highlights} />
 
-  <div class={['flex flex-col gap-6 lg:items-start', panel === 'left' ? 'lg:flex-row-reverse' : 'lg:flex-row']}>
+  <div class={['flex flex-col gap-6 @3xl:items-start', panel === 'left' ? '@3xl:flex-row-reverse' : '@3xl:flex-row']}>
     <section class="flex min-w-0 flex-1 flex-col gap-4" aria-label={record.title}>
       {#if tabs.length}
-        <div class="flex items-center gap-1 border-b border-border pb-2" role="tablist" aria-label={record.title}>
+        <div class="flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-0.5" role="tablist" aria-label={record.title}>
           {#each tabs as t, i (t)}
-            <button
+            <Button
+              variant={t === current ? 'secondary' : 'ghost'}
               id="{uid}-tab-{t}"
-              type="button"
               role="tab"
               aria-selected={t === current}
               aria-controls="{uid}-panel-{t}"
               tabindex={t === current ? 0 : -1}
-              class={[
-                'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium',
-                t === current ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-              ]}
+              class={t === current ? '' : 'text-muted-foreground hover:text-foreground'}
               onclick={() => (tab = t)}
               onkeydown={(e) => onTabKey(e, i)}
               data-testid="record-page-tab"
@@ -126,7 +124,7 @@
             >
               {label(t)}
               {#if counts[t] !== undefined}<span class="tabular-nums opacity-70">{counts[t]}</span>{/if}
-            </button>
+            </Button>
           {/each}
         </div>
         {#if current}
@@ -138,7 +136,7 @@
       {/if}
     </section>
 
-    <aside class="flex w-full shrink-0 flex-col gap-2 lg:w-[22rem]" aria-labelledby="{uid}-details" data-testid="record-page-details">
+    <aside class="flex w-full shrink-0 flex-col gap-2 @3xl:w-[22rem]" aria-labelledby="{uid}-details" data-testid="record-page-details">
       <h3 id="{uid}-details" class="text-xs font-medium text-muted-foreground">{m.records_details()}</h3>
       <div class="rounded-lg border border-border bg-card px-2 py-1.5">
         <RecordFields
