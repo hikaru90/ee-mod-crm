@@ -3,7 +3,7 @@
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
-  import { Button, docTitle, enhance, ErrorNotice, Input, Label, PageFrame, PageHeader, RECORD_COLORS, RECORD_TONE, resolve, Textarea, type PageProps, Heading, Badge } from 'eigen-sdk/official/ui'
+  import { Button, docTitle, enhance, ErrorNotice, Input, Label, PageFrame, PageHeader, RECORD_COLORS, RECORD_TONE, resolve, Textarea, type PageProps, Heading, PillTabs } from 'eigen-sdk/official/ui'
   import PlanGate from '../../../../components/plan-gate.svelte'
   import { toneOf } from '../../../../ui/mapper'
   import { m } from '../../../../ui/words'
@@ -83,15 +83,13 @@
     />
 
     {#if !crm.list}
-      <nav class="mt-4 flex flex-wrap items-center gap-1.5" aria-label={m.crm_nav_records()}>
-        {#each crm.objects as o (o.id)}
-          <Badge
-            href={`${resolve('/m/crm/attributes')}?object=${encodeURIComponent(o.slug)}`}
-            variant={o.slug === crm.object.slug ? 'secondary' : 'outline'}
-            aria-current={o.slug === crm.object.slug ? 'page' : undefined}>{o.plural}</Badge
-          >
-        {/each}
-      </nav>
+      <PillTabs
+        class="mt-4"
+        label={m.crm_nav_records()}
+        tabs={crm.objects.map((o) => ({ id: o.slug, label: o.plural, href: `${resolve('/m/crm/attributes')}?object=${encodeURIComponent(o.slug)}` }))}
+        current={crm.object.slug}
+        resolved
+      />
     {/if}
 
     {#if !crm.canChange}<p class="mt-4 text-sm text-muted-foreground">{crm.list ? m.crm_fields_list_readonly() : m.crm_fields_readonly()}</p>{/if}
