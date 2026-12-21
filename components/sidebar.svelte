@@ -8,7 +8,7 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import UserRound from '@lucide/svelte/icons/user-round'
   import Box from '@lucide/svelte/icons/box'
-  import { resolve } from 'eigen-sdk/official/ui'
+  import { resolve, Heading } from 'eigen-sdk/official/ui'
   import { m } from '../ui/words'
   import type { Lens, ListWire, ObjectWire } from '../ui/wire'
 
@@ -26,7 +26,7 @@
 
 <nav class="flex flex-col gap-5" aria-label={m.crm_title()} data-testid="crm-nav">
   <div class="flex flex-col gap-0.5">
-    <h2 class="px-2 pb-1 text-xs font-medium text-muted-foreground">{m.crm_nav_records()}</h2>
+    <Heading level={3} as="h2" class="px-2 pb-1 text-muted-foreground">{m.crm_nav_records()}</Heading>
     {#each objects as o (o.id)}
       {@const Icon = iconOf(o.slug)}
       {@const current = lens.kind === 'object' && lens.object === o.slug}
@@ -45,7 +45,7 @@
   </div>
 
   <div class="flex flex-col gap-0.5">
-    <h2 class="px-2 pb-1 text-xs font-medium text-muted-foreground">{m.crm_nav_lists()}</h2>
+    <Heading level={3} as="h2" class="px-2 pb-1 text-muted-foreground">{m.crm_nav_lists()}</Heading>
     {#each lists as l (l.id)}
       {@const current = lens.kind === 'list' && lens.list === l.slug}
       <a

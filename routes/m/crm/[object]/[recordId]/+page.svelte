@@ -24,6 +24,7 @@
     type RecordRef,
     type RecordValue,
     type RelatedGroup,
+    Heading,
   } from 'eigen-sdk/official/ui'
   import AddToListDialog from '../../../../../components/add-to-list-dialog.svelte'
   import NotesPanel from '../../../../../components/notes-panel.svelte'
@@ -150,13 +151,13 @@
 
 <PageFrame testid="crm-record">
   {#if data.gate}
-    <h1 class="text-xl font-medium">{m.crm_title()}</h1>
+    <Heading level={1}>{m.crm_title()}</Heading>
     <PlanGate message={data.gate.message} />
   {:else if crm && row}
     <a class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" href={`${resolve('/m/crm')}?object=${encodeURIComponent(crm.object.slug)}`} data-testid="crm-back">
-      <ArrowLeft class="size-3.5" aria-hidden="true" />{crm.object.plural}
+      <ArrowLeft class="size-3" aria-hidden="true" />{crm.object.plural}
     </a>
-    <h1 class="sr-only">{row.title}</h1>
+    <Heading level={1} class="sr-only">{row.title}</Heading>
 
     {#if shown?.planLimit}
       <div class="mt-3"><PlanGate compact message={shown.error} /></div>
@@ -177,10 +178,10 @@
       >
         {#snippet actions()}
           <Button type="button" variant="outline" onclick={() => (adding = true)} data-testid="crm-record-add-to-list">
-            <ListPlus class="size-3.5" aria-hidden="true" />{m.crm_add_to_list()}
+            <ListPlus aria-hidden="true" />{m.crm_add_to_list()}
           </Button>
           <Button type="button" variant="ghost" onclick={() => (deleting = true)} data-testid="crm-record-delete">
-            <Trash2 class="size-3.5" aria-hidden="true" />{m.crm_delete()}
+            <Trash2 aria-hidden="true" />{m.crm_delete()}
           </Button>
         {/snippet}
         {#snippet activity()}
@@ -188,7 +189,7 @@
             <RecordTimeline items={timeline} empty={m.crm_activity_empty()} />
             {#if changes.length}
               <section class="flex flex-col gap-2" aria-labelledby="crm-changes" data-testid="crm-changes">
-                <h3 id="crm-changes" class="text-xs font-medium text-muted-foreground">{m.crm_changes()}</h3>
+                <Heading level={3} id="crm-changes" class="text-muted-foreground">{m.crm_changes()}</Heading>
                 <ul class="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-sm">
                   {#each allChanges ? changes : changes.slice(0, 12) as c (c.id)}
                     <li class="flex flex-wrap items-baseline gap-x-2 px-3.5 py-2" data-current={c.current}>

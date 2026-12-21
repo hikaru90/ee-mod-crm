@@ -2,7 +2,7 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- links are built with resolve() plus the path */
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
-  import { Button, docTitle, enhance, ErrorNotice, PageFrame, PageHeader, resolve, uiLocale, type PageProps } from 'eigen-sdk/official/ui'
+  import { Button, docTitle, enhance, ErrorNotice, PageFrame, PageHeader, resolve, uiLocale, type PageProps, Heading } from 'eigen-sdk/official/ui'
   import PlanGate from '../../../../components/plan-gate.svelte'
   import { m } from '../../../../ui/words'
   import type { SyncSourceWire } from '../../../../ui/wire'
@@ -59,7 +59,7 @@
 
 <PageFrame testid="crm-sync">
   <a class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" href={resolve('/m/crm')}>
-    <ArrowLeft class="size-3.5" aria-hidden="true" />{m.crm_title()}
+    <ArrowLeft class="size-3" aria-hidden="true" />{m.crm_title()}
   </a>
   <PageHeader title={m.crm_sync_title()} part="crm" description={m.crm_sync_intro()} />
 
@@ -81,7 +81,7 @@
     {/if}
 
     <section class="mt-6 max-w-3xl rounded-xl border border-border bg-card p-4" data-testid="crm-sync-contacts">
-      <h2 class="font-medium">{m.crm_sync_contacts()}</h2>
+      <Heading level={3} as="h2">{m.crm_sync_contacts()}</Heading>
       <p class="mt-1 text-sm text-muted-foreground">{m.crm_sync_contacts_help()}</p>
       {#if !sync.contacts.available}<p class="mt-2 text-xs text-muted-foreground">{m.crm_sync_contacts_off()}</p>{/if}
       {@render facts(sync.contacts)}
@@ -89,7 +89,7 @@
     </section>
 
     <section class="mt-4 max-w-3xl" data-testid="crm-sync-email">
-      <h2 class="font-medium">{m.crm_sync_email()}</h2>
+      <Heading level={3} as="h2">{m.crm_sync_email()}</Heading>
       <p class="mt-1 text-sm text-muted-foreground">{m.crm_sync_email_help()}</p>
       {#if !sync.email.available}<p class="mt-2 text-xs text-muted-foreground">{m.crm_sync_email_off()}</p>{/if}
       <ul class="mt-3 flex flex-col gap-3">
@@ -110,7 +110,7 @@
 
     {#if sync.errors.length > 0}
       <section class="mt-6 max-w-3xl" data-testid="crm-sync-errors">
-        <h2 class="font-medium">{m.crm_sync_errors()}</h2>
+        <Heading level={3} as="h2">{m.crm_sync_errors()}</Heading>
         <ul class="mt-2 flex flex-col gap-1.5 text-sm">
           {#each sync.errors as e (`${e.source}:${e.sourceId}`)}
             <li>

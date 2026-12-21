@@ -25,6 +25,7 @@
     type RecordValue,
     type SavedView,
     type ViewState,
+    Heading,
   } from 'eigen-sdk/official/ui'
   import type { FilterInput } from '../types'
   import { download, post, shownOf, type Shown } from '../ui/client'
@@ -327,7 +328,7 @@
 
 <section class="flex min-w-0 flex-col gap-3" aria-labelledby="crm-workspace-title" data-testid="crm-workspace" data-lens={lens.kind}>
   <header class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-    <h2 id="crm-workspace-title" class="text-lg font-medium tracking-[-0.01em]">{heading}</h2>
+    <Heading level={2} id="crm-workspace-title">{heading}</Heading>
     {#if list}<span class="text-xs text-muted-foreground">{m.crm_list_of({ plural: object.plural })}</span>{/if}
     {#if (list ? list.canManage : admin)}
       <a
@@ -335,7 +336,7 @@
         href={`${resolve('/m/crm/attributes')}?${list ? `list=${encodeURIComponent(list.slug)}` : `object=${encodeURIComponent(object.slug)}`}`}
         data-testid="crm-fields-link"
       >
-        <SlidersHorizontal class="size-3.5" aria-hidden="true" />{m.crm_manage_fields()}
+        <SlidersHorizontal class="size-3" aria-hidden="true" />{m.crm_manage_fields()}
       </a>
     {/if}
   </header>
@@ -364,13 +365,13 @@
   >
     {#snippet actions()}
       <Button type="button" size="xs" variant="ghost" onclick={() => (importing = true)} data-testid="crm-import-open">
-        <Upload class="size-3.5" aria-hidden="true" />{m.crm_import()}
+        <Upload aria-hidden="true" />{m.crm_import()}
       </Button>
       <Button type="button" size="xs" variant="ghost" onclick={exportCsv} data-testid="crm-export">
-        <Download class="size-3.5" aria-hidden="true" />{m.crm_export()}
+        <Download aria-hidden="true" />{m.crm_export()}
       </Button>
       <Button type="button" size="xs" onclick={() => newRecord()} title={m.crm_new_record_key()} data-testid="crm-new-record-open">
-        <Plus class="size-3.5" aria-hidden="true" />{m.crm_new_record({ singular: object.singular })}
+        <Plus aria-hidden="true" />{m.crm_new_record({ singular: object.singular })}
       </Button>
     {/snippet}
   </RecordsToolbar>
@@ -413,11 +414,11 @@
     >
       {#snippet bulkActions(ids)}
         <button type="button" class={bulkButton} onclick={() => addToList(ids)} data-testid="crm-bulk-add-to-list">
-          <ListPlus class="size-3.5" aria-hidden="true" />{m.crm_add_to_list()}
+          <ListPlus class="size-3" aria-hidden="true" />{m.crm_add_to_list()}
         </button>
         {#if list}
           <button type="button" class={bulkButton} onclick={() => removeFromList(ids)} data-testid="crm-bulk-remove">
-            <ListMinus class="size-3.5" aria-hidden="true" />{m.crm_remove_from_list()}
+            <ListMinus class="size-3" aria-hidden="true" />{m.crm_remove_from_list()}
           </button>
         {:else}
           <button
@@ -429,7 +430,7 @@
             }}
             data-testid="crm-bulk-delete"
           >
-            <Trash2 class="size-3.5" aria-hidden="true" />{m.crm_delete()}
+            <Trash2 class="size-3" aria-hidden="true" />{m.crm_delete()}
           </button>
         {/if}
       {/snippet}

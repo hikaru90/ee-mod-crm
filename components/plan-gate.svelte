@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, resolve } from 'eigen-sdk/official/ui'
+  import { Button, resolve, Heading } from 'eigen-sdk/official/ui'
   import { m } from '../ui/words'
 
   /**
@@ -11,7 +11,7 @@
 </script>
 
 <section class={['rounded-xl border border-border bg-card', compact ? 'p-4' : 'mt-6 max-w-2xl p-6']} data-testid="crm-plan-gate">
-  <h2 class="text-base font-medium">{m.crm_plan_title()}</h2>
+  <Heading level={3} as="h2">{m.crm_plan_title()}</Heading>
   <p class="mt-1 text-sm text-muted-foreground">{m.crm_plan_body()}</p>
   <p class="mt-2 text-xs text-muted-foreground">{message}</p>
   <Button href={resolve('/settings/members')} variant="outline" class="mt-4" data-testid="crm-plan-upgrade">{m.crm_plan_upgrade()}</Button>

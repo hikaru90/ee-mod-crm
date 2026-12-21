@@ -3,7 +3,7 @@
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
-  import { Button, docTitle, enhance, ErrorNotice, Input, Label, PageFrame, PageHeader, RECORD_COLORS, RECORD_TONE, resolve, Textarea, type PageProps } from 'eigen-sdk/official/ui'
+  import { Button, docTitle, enhance, ErrorNotice, Input, Label, PageFrame, PageHeader, RECORD_COLORS, RECORD_TONE, resolve, Textarea, type PageProps, Heading, Badge } from 'eigen-sdk/official/ui'
   import PlanGate from '../../../../components/plan-gate.svelte'
   import { toneOf } from '../../../../ui/mapper'
   import { m } from '../../../../ui/words'
@@ -74,7 +74,7 @@
     <PlanGate message={data.gate.message} />
   {:else if crm}
     <a class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" href={backHref}>
-      <ArrowLeft class="size-3.5" aria-hidden="true" />{crm.list ? crm.list.title : crm.object.plural}
+      <ArrowLeft class="size-3" aria-hidden="true" />{crm.list ? crm.list.title : crm.object.plural}
     </a>
     <PageHeader
       title={crm.list ? m.crm_fields_of_list({ list: crm.list.title }) : m.crm_fields_of({ plural: crm.object.plural })}
@@ -83,12 +83,12 @@
     />
 
     {#if !crm.list}
-      <nav class="mt-4 flex flex-wrap gap-1.5 text-xs" aria-label={m.crm_nav_records()}>
+      <nav class="mt-4 flex flex-wrap items-center gap-1.5" aria-label={m.crm_nav_records()}>
         {#each crm.objects as o (o.id)}
-          <a
+          <Badge
             href={`${resolve('/m/crm/attributes')}?object=${encodeURIComponent(o.slug)}`}
-            aria-current={o.slug === crm.object.slug ? 'page' : undefined}
-            class={['rounded-full border px-2.5 py-1', o.slug === crm.object.slug ? 'border-foreground' : 'border-border text-muted-foreground']}>{o.plural}</a
+            variant={o.slug === crm.object.slug ? 'secondary' : 'outline'}
+            aria-current={o.slug === crm.object.slug ? 'page' : undefined}>{o.plural}</Badge
           >
         {/each}
       </nav>
@@ -131,7 +131,7 @@
 
           {#if hasOptions(a)}
             <div class="mt-3 flex flex-col gap-1.5">
-              <h3 class="text-xs font-medium text-muted-foreground">{a.type === 'status' ? m.crm_field_stages() : m.crm_field_options()}</h3>
+              <Heading level={3} class="text-muted-foreground">{a.type === 'status' ? m.crm_field_stages() : m.crm_field_options()}</Heading>
               <ol class="flex flex-col gap-1.5">
                 {#each a.options as o, i (o.id)}
                   {@const prev = a.options[i - 1]}
@@ -200,7 +200,7 @@
 
     {#if crm.canChange}
       <section class="mt-8 max-w-3xl rounded-xl border border-border p-4" data-testid="crm-field-new">
-        <h2 class="text-base font-medium">{m.crm_field_new()}</h2>
+        <Heading level={3} as="h2">{m.crm_field_new()}</Heading>
         <form method="post" action="?/attributeCreate" use:enhance class="mt-3 flex flex-col gap-3">
           {#if crm.list}<input type="hidden" name="list" value={crm.list.slug} />{:else}<input type="hidden" name="object" value={crm.object.slug} />{/if}
           <div class="flex flex-wrap gap-3">
