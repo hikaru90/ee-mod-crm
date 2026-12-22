@@ -113,7 +113,7 @@ export type ChatMessageWithAttachments = ChatMessage & { attachments?: ChatAttac
 
 /**
  * A JSON-mode chat input whose messages may carry files, optionally pinned to one provider session
- * (`aiSessionId`, warm prompt cache on OpenRouter). `ctx.llm.chat` accepts it: the host passes the
+ * (`aiSessionId`, warm prompt cache). `ctx.llm.chat` accepts it: the host passes the
  * whole input through to the gateway (official-sdk.ts proves the gateway takes these fields).
  */
 export type AttachmentChatInput = Omit<JsonChatInput, 'messages'> & {

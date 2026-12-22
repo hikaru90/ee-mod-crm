@@ -49,7 +49,7 @@ export type CoworkerEventKind = (typeof COWORKER_EVENT_KINDS)[number]
 export const COWORKER_EVENT_OUTCOMES = ['claimed', 'observed', 'queued', 'skipped_rate_limit', 'skipped_daily_cap', 'skipped_author_cap', 'failed'] as const
 export type CoworkerEventOutcome = (typeof COWORKER_EVENT_OUTCOMES)[number]
 
-/** What became of routing one event (one row per event: the one Jev call for every co-worker it could be for). */
+/** What became of routing one event (one row per event: the one Clef call for every co-worker it could be for). */
 export const COWORKER_EVENT_ROUTE_OUTCOMES = ['claimed', 'decided', 'skipped_author_cap', 'skipped_daily_cap', 'failed'] as const
 export type CoworkerEventRouteOutcome = (typeof COWORKER_EVENT_ROUTE_OUTCOMES)[number]
 

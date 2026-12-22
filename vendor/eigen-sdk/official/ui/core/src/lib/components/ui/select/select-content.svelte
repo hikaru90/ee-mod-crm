@@ -11,6 +11,8 @@
     ref = $bindable(null),
     class: className,
     sideOffset = 4,
+    /* Never touches the screen's edge (owner 2026-12-22). */
+    collisionPadding = 16,
     portalProps,
     children,
     preventScroll = true,
@@ -24,6 +26,7 @@
   <SelectPrimitive.Content
     bind:ref
     {sideOffset}
+    {collisionPadding}
     {preventScroll}
     data-slot="select-content"
     class={cn(

@@ -36,6 +36,84 @@ export const officialModuleAssetUrl = (id: string, version: string, path: string
 export const HOST_SURFACE_GLOBAL = Symbol.for('eigen.host-surface/1')
 export type HostSurface = Record<string, Record<string, unknown>>
 
+/**
+ * The kernel's UI kit (scripts/module-build/ui-kit.mjs): Svelte, bits-ui, the SDK's UI components and the island
+ * shims, compiled once by the core build. A module bundle carries none of them; it reads the running
+ * kernel's, so a design change ships with the core alone. On the server the loader sets this global before
+ * it imports a bundle; in the browser each island entry gets its own instance (`IslandClientModule`).
+ */
+export const UI_KIT_GLOBAL = Symbol.for('eigen.ui-kit/1')
+export const UI_KIT_FORMAT = 'eigen.ui-kit/1'
+/** Under the dist root, next to the modules (never a module id: those start with a letter). */
+export const UI_KIT_DIR = '_ui-kit'
+/** The first core-api that serves the kit: a bundle that takes it needs at least this. */
+export const UI_KIT_CORE_API = '1.16.0'
+/** Specifier → its exports. */
+export type UiKit = Record<string, Record<string, unknown>>
+
+const uiKitNames = z.record(z.string(), z.array(z.string()))
+/** `_ui-kit/kit.json`: what this core's kit offers. */
+export const uiKitDescription = z
+  .object({
+    format: z.literal(UI_KIT_FORMAT),
+    svelte: z.string(),
+    clientSha256: z.string(),
+    client: uiKitNames,
+    server: uiKitNames,
+  })
+  .strict()
+export type UiKitDescription = z.infer<typeof uiKitDescription>
+
+/**
+ * Earlier Svelte versions whose compiled components this core's Svelte still runs. Svelte's internals carry
+ * no semver promise, so a bump of `svelte` in the core refuses every bundle compiled with the old one until
+ * that version is listed here — after the modules were seen working on the new one.
+ */
+export const UI_KIT_SVELTE_COMPATIBLE: readonly string[] = []
+
+/** Why a bundle that needs `needs` cannot run on `kit`, or null when it can. */
+export function uiKitProblem(
+  needs: OfficialModuleUiKit,
+  kit: UiKitDescription,
+  compatible: readonly string[] = UI_KIT_SVELTE_COMPATIBLE,
+): string | null {
+  if (needs.svelte !== kit.svelte && !compatible.includes(needs.svelte))
+    return `was compiled with Svelte ${needs.svelte}, but this core runs ${kit.svelte} (UI_KIT_SVELTE_COMPATIBLE lists the versions it still accepts)`
+  const missing = (['client', 'server'] as const).flatMap((side) =>
+    Object.entries(needs[side]).flatMap(([spec, names]) => {
+      const have = new Set(Object.hasOwn(kit[side], spec) ? kit[side][spec] : [])
+      return names.filter((n) => !have.has(n)).map((n) => `${spec} › ${n} (${side})`)
+    }),
+  )
+  return missing.length ? `uses what this core's UI kit no longer has: ${missing.join(', ')}` : null
+}
+
+/** What a bundle takes from the kit: the Svelte it was compiled with and the exports it reads. */
+export const officialModuleUiKit = z
+  .object({ svelte: z.string().min(1), client: uiKitNames, server: uiKitNames })
+  .strict()
+export type OfficialModuleUiKit = z.infer<typeof officialModuleUiKit>
+
+/**
+ * Cascade layers, first to last. `modules-base`: utilities the core's sheet carried when the module was
+ * built (the core's own win); `modules`: the module's own. Named before any sheet's rules, since a
+ * layer's place is fixed where it is first named.
+ */
+export const MODULE_CSS_LAYERS =
+  '@layer properties,theme,base,components,modules-base,utilities,modules;'
+
+const designTokens = z.record(
+  z.string().regex(/^--[a-z0-9-]+$/),
+  z.string().regex(/^[^;{}<>]+$/, 'one CSS value, without ; { } < >'),
+)
+/**
+ * release.json `design`: a module's own values for the kernel's design tokens, on its own pages and embeds.
+ * `tokens` in both modes, `dark` over them in dark mode.
+ */
+export const officialModuleDesign = z
+  .object({ tokens: designTokens.optional(), dark: designTokens.optional() })
+  .strict()
+
 const MODULE_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 const CARET = /^\^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
@@ -86,6 +164,8 @@ export const officialModuleJson = z
      * surface (above). The loader refuses another surface.
      */
     hostSurface: z.string().regex(HEX64).optional(),
+    /** What it takes from the kernel's UI kit. Absent in bundles built before 1.16.0, which carry their own copy. */
+    uiKit: officialModuleUiKit.optional(),
     /** The commit it was built from. */
     commit: z.string().regex(HEX40),
     mounts: z.array(officialModuleMount).max(16),
@@ -282,7 +362,7 @@ export type IslandProps = {
 }
 
 /**
- * A client entry (`client/<entry>.js`) exports `hydrate`; it brings its own Svelte runtime.
+ * A client entry (`IslandClientModule`): `hydrate`, on a Svelte runtime of its own.
  * The page host always puts the server HTML of `props` into `target` first, then calls `hydrate`
  * (on the first load and after a client navigation to another page of the module alike).
  */
@@ -294,6 +374,13 @@ export type IslandClientEntry = {
    */
   hydrate: (target: HTMLElement, props: IslandProps, host?: IslandHostApi) => IslandInstance
 }
+/**
+ * What the client file exports: a bundle with module.json `uiKit` a factory that takes its own instance of the
+ * kernel's kit; an older one the entry itself, with its own Svelte inside.
+ */
+export type IslandClientModule =
+  | { createIsland: (uiKit: UiKit) => Promise<IslandClientEntry> }
+  | IslandClientEntry
 export type IslandInstance = { update: (props: IslandProps) => void; destroy: () => void }
 
 /**

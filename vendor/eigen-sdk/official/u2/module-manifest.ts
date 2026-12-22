@@ -20,7 +20,9 @@ export const RESERVED_MODULE_IDS = ['kernel', 'core', 'eigen', 'ee', 'os'] as co
 /**
  * Every module id the core uses (static manifests, boot-time modules and event
  * owners). A module id may not repeat one, so a name on screen always means one
- * thing. `contracts/module-manifest.spec.ts` keeps this in step with the core.
+ * thing. The makers' four hubs (connect-, contribute-, module-, trace-hub) left the release for
+ * eigenEnterprise Cloud; their ids stay taken, because an install may still hold their data.
+ * `contracts/module-manifest.spec.ts` keeps this in step with the core.
  */
 export const CORE_MODULE_IDS = [
   'agent',

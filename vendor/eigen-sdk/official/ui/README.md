@@ -17,18 +17,15 @@ Route server files take their types from `ui/types` and the core services from t
 
 ## How it resolves
 
-The kit re-exports the core's own sources. The module build resolves `$lib/...` for every importer,
-so a component reached through the kit is built exactly as when a module imported it directly:
+The kit re-exports the core's own sources, and **the kernel serves it**: the core build compiles it once with
+Svelte, bits-ui and the island shims (`scripts/module-build/ui-kit.mjs` → `modules-dist/_ui-kit/`), and the
+module build turns each of those imports into a read of the running kernel's kit. A module bundle carries
+none of it, so a kit change needs no module release (docs/design-system.md › The kit comes from the kernel,
+with how a module overrides the design). `module.json` `uiKit` records what the bundle takes; the loader
+checks it. In the browser every island gets its own instance of the kit, so islands share no state.
 
-| reached through the kit                         | server build (`server.mjs`)        | client build (island)  |
-| ----------------------------------------------- | ---------------------------------- | ---------------------- |
-| `$lib/components/**`, `.svelte`                 | bundled, the module's Svelte       | bundled                |
-| `$app/forms`, `$app/state` (the shimmed names)  | `module-kit/shims/server/*`        | `module-kit/shims/*`   |
-| other `$lib/*` (`docTitle`, the locale)         | host-surface read (lock)           | bundled                |
-
-`scripts/module-build/surface.mjs` follows a module's relative imports into this folder, so the lock
-lists what the kit reaches for the modules that use it. A module in its own repo vendors the kit
-with the SDK: `scripts/sdk-vendor.mjs` copies the core sources it reaches (transitively, bounded, never
+A module in its own repo still vendors the kit
+with the SDK, for its types and tests only: `scripts/sdk-vendor.mjs` copies the core sources it reaches (transitively, bounded, never
 server code) to `vendor/eigen-sdk/official/ui/core/` with `$lib` rewritten to relative paths, compiles
 the core messages they use, and keeps the island-shim imports, pointing the module repo at the vendored
 shim implementations (`core/manifest.json`). The release build still uses the real core at `.sdk-commit`.

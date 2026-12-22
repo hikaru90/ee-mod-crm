@@ -215,8 +215,11 @@ export type CoworkerModels = {
   chatModels(): Array<{ id: string; note: string; recommended: boolean }>
   /** Null when `model` is a chat model of the pool, else the pool's refusal sentence (which models it holds). */
   notInChatPool(model: string): string | null
-  /** The pool's recommended chat model on `provider`. */
-  recommendedChat(provider: 'openrouter' | 'opper'): string
+  /**
+   * The pool's recommended chat model on `provider`: Opper, or a company's own endpoint.
+   * `openrouter` is the old name of `endpoint` and still answers the same (OpenRouter itself is never called).
+   */
+  recommendedChat(provider: 'endpoint' | 'openrouter' | 'opper'): string
 }
 
 export type CoworkerModelFailures = {

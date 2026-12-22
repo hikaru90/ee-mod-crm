@@ -10,6 +10,8 @@ export type IslandPayload = {
   version: string
   /** URL of the island's client entry (an `IslandClientEntry`). */
   client: string
+  /** URL of the kernel's UI kit the entry runs on; absent for a bundle that carries its own. */
+  uiKit?: string
   /** Stylesheet URLs, linked in the head. */
   css: string[]
   html: string

@@ -1,7 +1,5 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import InfoPopover from '../ui/info-popover.svelte'
-  import { m } from '../../paraglide/messages.js'
   import { iconFor } from '../../shell/module-icon'
   import { markOf } from '../../shell/module-tone'
   import StatusPill from './status-pill.svelte'
@@ -17,18 +15,17 @@
    * and its hairline, so the mark lands 24px from the pane edge either way.
    *
    * `part` (the area's module id) shows the part's mark — its icon on its website colour;
-   * `muted` greys it (a switched-off module). The `info` "?" and the status pill follow
-   * the title; `actions` sit at the row's right end. On a narrow pane the actions wrap
-   * under the title instead of being clipped.
+   * `muted` greys it (a switched-off module). A status pill follows the title only while the part is off (never for
+   * "on"), then `lead`, an area's primary switch (Email's Mailbox | Studio); `actions` sit at the row's right end. On a
+   * narrow pane the actions wrap under the title instead of being clipped. No "?" (owner 2026-12-22): a page that needs
+   * explaining gets a better page, not a help button.
    */
   let {
     title,
     part,
     muted = false,
-    info,
-    infoLabel,
-    infoTestId = 'page-info',
     status,
+    lead,
     actions,
     class: className = '',
     testid,
@@ -36,10 +33,15 @@
     title: string
     part?: string | null
     muted?: boolean
+    /** @deprecated Not shown since 2026-12-22 (no "?" next to titles); accepted so existing modules keep building. */
     info?: Snippet
+    /** @deprecated See `info`. */
     infoLabel?: string
+    /** @deprecated See `info`. */
     infoTestId?: string
     status?: { label: string; on: boolean } | null
+    /** The area's primary switch, right after the title. */
+    lead?: Snippet
     actions?: Snippet
     class?: string
     testid?: string
@@ -65,8 +67,9 @@
       </span>
     {/if}
     <Heading level={1}><span class="truncate">{title}</span></Heading>
-    {#if info}<InfoPopover label={infoLabel ?? m.nav_page_about({ title })} testid={infoTestId} children={info} />{/if}
-    {#if status}<StatusPill label={status.label} on={status.on} />{/if}
+    <!-- Only when something is off: a page you can open is on (owner 2026-12-22). -->
+    {#if status && !status.on}<StatusPill label={status.label} on={status.on} />{/if}
+    {#if lead}<div class="ml-1 flex shrink-0 items-center" data-testid="page-lead">{@render lead()}</div>{/if}
   </div>
   {#if actions}
     <!-- No ml-auto (owner 2026-12-22, phones): on one line the row's justify-between puts the actions right; wrapped

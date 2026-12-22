@@ -8,7 +8,13 @@ import { importIslandEntry } from './island-host-api'
  * holds. `sync()` reads the current payload: the same client entry gets `update(props)`; another
  * entry is destroyed and the new one hydrated on its fresh server HTML. Calls run one after another.
  */
-export type IslandMountSource = { client: string; html: string; props: IslandProps }
+export type IslandMountSource = {
+  client: string
+  /** The kernel's UI kit the entry runs on; absent for a bundle that carries its own. */
+  uiKit?: string
+  html: string
+  props: IslandProps
+}
 
 /**
  * Every live mount on the page (browser only: a mount joins on its first `sync`, which only the
@@ -76,7 +82,7 @@ export function createIslandMount(opts: {
       target.innerHTML = next.html
     }
     entryUrl = next.client
-    const entry = await importIslandEntry(next.client)
+    const entry = await importIslandEntry(next.client, next.uiKit)
     if (destroyed) return
     instance = opts.host
       ? entry.hydrate(target, next.props, opts.host)

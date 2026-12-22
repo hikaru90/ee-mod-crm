@@ -106,7 +106,7 @@
     active = false
   })
 
-  /** The shell says what dictation lacks (no OpenRouter key): the mic says so, before any recording. */
+  /** The shell says what dictation lacks (no key): the mic says so, before any recording. */
   const dictation = $derived(
     (page.data.shell as { dictation?: SpeechReadiness } | null | undefined)?.dictation,
   )

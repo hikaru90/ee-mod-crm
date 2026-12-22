@@ -244,7 +244,7 @@ export function brainAnswersOf(ctx: OfficialModuleContext): ModuleBrainAnswers {
  * Company-brain entities keyed by structure, not by name (plan/phase-crm.md C0): an `organisation`
  * by its web domain, a `person` by an email address. One identifier belongs to one live entity; a
  * merge carries it to the survivor. The rules here are structural only (case, width, a fixed list of
- * free-mail domains as data) — whether an address is a real relationship stays a Jev question.
+ * free-mail domains as data) — whether an address is a real relationship stays a Clef question.
  *
  * The domain rule needs the public suffix list, so it lives in the `hostname` entry
  * (`normalizeDomain`, `organisationDomainOf`); the barrel keeps what needs no npm package.

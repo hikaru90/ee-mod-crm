@@ -2,9 +2,11 @@
   import type { ComponentProps } from 'svelte'
   import { AlertDialog as AlertDialogPrimitive } from 'bits-ui'
   import { cn, type WithoutChild, type WithoutChildrenOrChild } from '../../../utils.js'
+  import { dialogSurfaceClass } from '../dialog/dialog-surface'
   import AlertDialogOverlay from './alert-dialog-overlay.svelte'
   import AlertDialogPortal from './alert-dialog-portal.svelte'
 
+  /** The same panel as Dialog (owner 2026-12-22): surface, corners, text and footer order; `sm` is only narrower. */
   let {
     ref = $bindable(null),
     class: className,
@@ -26,7 +28,9 @@
     data-slot="alert-dialog-content"
     data-size={size}
     class={cn(
-      'focus-panel bg-popover text-popover-foreground ring-foreground/10 gap-4 rounded-lg p-4 ring-1 data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm group/alert-dialog-content fixed top-1/2 left-1/2 z-[60] grid w-full -translate-x-1/2 -translate-y-1/2 outline-hidden',
+      dialogSurfaceClass,
+      'focus-panel group/alert-dialog-content fixed top-1/2 left-1/2 z-[60] -translate-x-1/2 -translate-y-1/2 outline-hidden',
+      size === 'sm' && 'max-w-xs',
       className,
     )}
     {...restProps}

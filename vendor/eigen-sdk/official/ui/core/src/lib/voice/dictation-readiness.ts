@@ -32,7 +32,7 @@ export function dictationUnsupportedMessage(): string {
  * dictation = speech to text (one model, live previews included); voice = the assistant speaking.
  */
 export type SpeechFeature = 'dictation' | 'voice'
-/** One speech model's live endpoints on OpenRouter, or why that could not be checked. */
+/** One speech model's live endpoints, or why that could not be checked. */
 export type SpeechModelStatus =
   | { feature: SpeechFeature; model: string; endpoints: number; providers: string[] }
   | { feature: SpeechFeature; model: string; error: string }

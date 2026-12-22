@@ -7,7 +7,6 @@
  */
 export const UNTRANSLATABLE: readonly { text: string; reason: string }[] = [
   { text: 'eigenEnterprise', reason: 'product name' },
-  { text: 'GitHub Copilot', reason: 'third-party product name' },
   { text: 'eigenEnterprise Mail', reason: 'product name' },
   { text: 'English', reason: 'language picker: each language is named in itself (endonym)' },
   { text: 'Deutsch', reason: 'language picker: each language is named in itself (endonym)' },
@@ -41,7 +40,7 @@ export const UNTRANSLATABLE: readonly { text: string; reason: string }[] = [
   { text: 'https://example.com', reason: 'URL format sample' },
   { text: 'https://example.com/webhooks/mail', reason: 'URL format sample' },
   { text: 'https://fsn1.your-objectstorage.com', reason: 'S3 endpoint format sample' },
-  { text: 'https://openrouter.ai/api/v1', reason: 'base-URL format sample' },
+  { text: 'https://api.opper.ai/v3/compat', reason: 'base-URL format sample' },
   { text: 'eu-central-1', reason: 'S3 region id sample' },
   { text: 'Agent', reason: 'same word in German (AI activity: the call ran through an agent)' },
   { text: 'Gateway', reason: 'technical term, same in German (AI activity: the model gateway)' },

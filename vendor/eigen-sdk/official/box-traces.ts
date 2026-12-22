@@ -36,7 +36,7 @@ export {
 /** Where a source's reading stands: the last row read (time, id). */
 export type TraceCursor = { at: Date; id: string }
 
-/** The box's own rows, as the exporter reads them (only the columns a span may use). */
+/** The box's own rows, as the trace view reads them (only the columns a span may use). */
 export type TraceSourceRow =
   | {
       source: 'run'
@@ -132,7 +132,7 @@ export type BoxTraceVocabulary = TraceVocabulary & {
   jobTypes: readonly string[]
   /** The steps an ee update can end in (`upgrade_step:<step>`). */
   upgradeSteps: readonly string[]
-  /** The core registry's public tool names (contracts/core-api.lock.json): sent as they are. */
+  /** The core registry's public tool names (contracts/core-api.lock.json): shown as they are. */
   coreToolNames: ReadonlySet<string>
 }
 
@@ -145,8 +145,8 @@ export type BoxTraceServices = {
   /** The company owner's user id; null while there is none. */
   companyOwner(): Promise<string | null>
   /**
-   * Provides the exporter pass as the `traces` module tick on the core's job-queue tick (one runner
-   * per tick, across processes). `now` is passed only by the dev/e2e harness. Returns the undo.
+   * Gone: only the 1.x exporter had a pass to run, and traces are never sent anywhere. The host refuses
+   * it loudly; the method stays so the shape does not break.
    */
   provideTick(tick: (now?: () => Date) => Promise<unknown>): () => void
 }

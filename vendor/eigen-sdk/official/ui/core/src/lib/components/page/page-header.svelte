@@ -7,15 +7,14 @@
 
   /**
    * The one page header (C3b): the title row (`PageTitle`: the pane's first 80px row —
-   * mark, h1, "?", status pill, actions at its right end), then an optional short subline
+   * mark, h1, `lead`, actions at its right end), then an optional short subline
    * (`description`, a few words — not an explanation), optional status pill,
-   * optional actions on the right, optional sub-nav tabs below. What a page
-   * is and how it works goes in `info`: a "?" button next to the title opens
-   * it on demand (Contribute 19fc700d, b732961f), never a block on the page. Every area page in the shell uses it. `part` (the area's
+   * optional actions on the right, optional sub-nav tabs below. No "?" help
+   * button (owner 2026-12-22). Every area page in the shell uses it. `part` (the area's
    * module id) puts the part's mark — its icon on its website colour — next
    * to the title, as on the dashboard's module cards. `lead` is an area's
-   * primary switch (Email's Mailbox | Studio): its own row, left-aligned under
-   * the title; the tabs follow on their own row in the same pill track as
+   * primary switch (Email's Mailbox | Studio), in the title row right after the
+   * title (owner 2026-12-22); the tabs follow on their own row in the same pill track as
    * every other set of tabs (owner 2026-12-20: one tab style, no underlines).
    */
   let {
@@ -23,8 +22,6 @@
     part,
     muted = false,
     description,
-    info,
-    infoLabel,
     status,
     actions,
     lead,
@@ -39,7 +36,9 @@
     /** Grey mark: the part is switched off (the in-shell switched-off page). */
     muted?: boolean
     description?: string | null
+    /** @deprecated Not shown since 2026-12-22 (no "?" next to titles); accepted so existing modules keep building. */
     info?: Snippet
+    /** @deprecated See `info`. */
     infoLabel?: string
     status?: { label: string; on: boolean } | null
     actions?: Snippet
@@ -54,21 +53,17 @@
 </script>
 
 <header class="flex min-w-0 flex-col" data-page-head data-testid="page-header">
-  <PageTitle {title} {part} {muted} {info} {infoLabel} {status} {actions} />
+  <PageTitle {title} {part} {muted} {status} {lead} {actions} />
   {#if description}
     <p class="max-w-[65ch] text-sm text-muted-foreground" data-testid="page-description">
       {description}
     </p>
   {/if}
-  {#if lead}
-    <div class="{description ? 'mt-4' : 'mt-1'} flex min-w-0 flex-wrap items-center gap-3" data-testid="page-lead">
-      {@render lead()}
-    </div>
-  {/if}
   {#if tabs && tabs.length > 0}
-    <!-- Controls are pills: a pill track, the current tab the white pill sliding on it. -->
+    <!-- Controls are pills: a pill track, the current tab the white pill sliding on it. On a phone it starts right
+         under the title row, whose own 24px is the gap. -->
     <PillTabs
-      class="mt-5"
+      class={description ? 'mt-5' : 'sm:mt-5'}
       {tabs}
       {current}
       label={navLabel ?? m.nav_page_sections({ title })}

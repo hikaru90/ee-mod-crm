@@ -1,11 +1,11 @@
 {
   "$comment": "Written by the core's scripts/sdk-vendor.mjs: the core sources the UI kit reaches, copied with $lib rewritten to relative paths. Never edit; re-vendor.",
-  "commit": "ae5ab38a44f4809d331ca456b9078769573eacc8",
+  "commit": "5075de80db7e4e9c776fdd664fc37d943dc7bdea",
   "files": [
     {
       "path": "official/ui/core/contracts/official-module.ts",
       "source": "contracts/official-module.ts",
-      "sha256": "6c80fe4b4fd21cf48ac7751e5bc3368a884a2e7885f1d15bcfecfa59dbe0b538"
+      "sha256": "7390198098b13dc90f1a004bd5778a2eb83cde81a2d414d1742735a47629cc0d"
     },
     {
       "path": "official/ui/core/src/lib/access/capabilities.ts",
@@ -145,7 +145,7 @@
     {
       "path": "official/ui/core/src/lib/components/page/company-header.svelte",
       "source": "src/lib/components/page/company-header.svelte",
-      "sha256": "8aa20bcef237272a3158bf13d19dd3283e47f08b711bd61c44af69f52de0cfcb"
+      "sha256": "360fcb2f19f679a119685d6ad742a9420b196ce08b78cf52e234dfbe7946970d"
     },
     {
       "path": "official/ui/core/src/lib/components/page/page-frame.svelte",
@@ -155,12 +155,12 @@
     {
       "path": "official/ui/core/src/lib/components/page/page-header.svelte",
       "source": "src/lib/components/page/page-header.svelte",
-      "sha256": "6ddd9b931d2f77417dfe38c57e00c582318adf59bb4b6d91570102a0e0d26baf"
+      "sha256": "2b79d042a2a288f30f36a1aa70e483544433e757f237e3c03534e626dce9b65c"
     },
     {
       "path": "official/ui/core/src/lib/components/page/page-title.svelte",
       "source": "src/lib/components/page/page-title.svelte",
-      "sha256": "4ea9994bfade1f293ebe4d16eb09b61167bc818a7e7eca1af533fd57da876ad3"
+      "sha256": "117f47aabd29b93e175c3c607b531af4007593c596016defb8c9c36cbfb2213a"
     },
     {
       "path": "official/ui/core/src/lib/components/page/pill-tabs.svelte",
@@ -305,22 +305,22 @@
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-content.svelte",
       "source": "src/lib/components/ui/alert-dialog/alert-dialog-content.svelte",
-      "sha256": "988804acdbdf59bb9b1776066190e4077e6acbb37e0f970cd9924c85b565257c"
+      "sha256": "0c3cbbc4f8f66dacb1d4eceb258fccf2320f14ced303e69aa1bc63883245eb98"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-description.svelte",
       "source": "src/lib/components/ui/alert-dialog/alert-dialog-description.svelte",
-      "sha256": "895cf7bdc2147123016d4dd2dd1b9ea15257f2be7d8ea009fc701e0de1aee4b0"
+      "sha256": "beb9c589e0ea11e3c91d44b6ba24a7cc428ec9fb17eaa4e49afed4babb3b8986"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-footer.svelte",
       "source": "src/lib/components/ui/alert-dialog/alert-dialog-footer.svelte",
-      "sha256": "be85a08d40e23606c023d545efa6dd3d436fb64ca109a54fb1b17166bd716faf"
+      "sha256": "a8f782a1364151a97289352bc511d94c0a6e55a6d0e3b7f383343c28c0300b53"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-header.svelte",
       "source": "src/lib/components/ui/alert-dialog/alert-dialog-header.svelte",
-      "sha256": "f959f2431e7f66b854c0f74605c98f3bc9501edf08a2e566e793f1c2464920b2"
+      "sha256": "9629aa9a8045280c569b952b5ab062e0e7954b9d528cdd9cfcfbbf72b280e3c3"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-overlay.svelte",
@@ -335,7 +335,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-title.svelte",
       "source": "src/lib/components/ui/alert-dialog/alert-dialog-title.svelte",
-      "sha256": "ee0027a5d2e66fc13460f4d92518acbee03511c11e7a01d9416b71093061d304"
+      "sha256": "831fb3323a914b8796da92f08360daaa5b28987328bc394130e67be43b6804f8"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-trigger.svelte",
@@ -530,7 +530,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/dialog/dialog-footer.svelte",
       "source": "src/lib/components/ui/dialog/dialog-footer.svelte",
-      "sha256": "5d83165ab46fb069cad3699f655564564a6b36f8f2decedb5a4e13fd7dec7522"
+      "sha256": "22eb2c299eb4e8e16bdf25608e4cdc69eba294abbd8774cb924f0bf92fe8188e"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/dialog/dialog-header.svelte",
@@ -550,7 +550,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/dialog/dialog-surface.ts",
       "source": "src/lib/components/ui/dialog/dialog-surface.ts",
-      "sha256": "779a4a27cea707bdfbcb689672a66334f82dcec4fd842a68d8ce5fc39ae22c80"
+      "sha256": "cb5ea697b3899e5d7c1fdfca515986d7e3bd30636e9d63c4bf8046eca42afa73"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/dialog/dialog-title.svelte",
@@ -585,7 +585,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/dropdown-menu/dropdown-menu-content.svelte",
       "source": "src/lib/components/ui/dropdown-menu/dropdown-menu-content.svelte",
-      "sha256": "9699260a661e11658031f8ff813ca9729f82f3e7301a7c976fa8101c63fe9772"
+      "sha256": "8a7adbc5832300c34f90f0ca0f16793bc9efaa808552ec029bbad81ba9d344b8"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/dropdown-menu/dropdown-menu-group-heading.svelte",
@@ -895,7 +895,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/popover/popover-content.svelte",
       "source": "src/lib/components/ui/popover/popover-content.svelte",
-      "sha256": "cd4df76d5c2e83aea2ed0d3f1b887d7218036f05f822ee6e74a2f25552eb5523"
+      "sha256": "8fd09a0e21bcdeb5b8a58b94043facb41ef21aff6fa7c42b337e87531fced802"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/popover/popover-description.svelte",
@@ -960,7 +960,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/select/select-content.svelte",
       "source": "src/lib/components/ui/select/select-content.svelte",
-      "sha256": "674e1e0190ceb7cb1c38d19994855dbbaf76d2b4c91401aa4bce66944ee7afcb"
+      "sha256": "862fac284bac1b923d2865dee6aac5621428255c50be94f7f6590f92053f4091"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/select/select-group-heading.svelte",
@@ -1230,17 +1230,17 @@
     {
       "path": "official/ui/core/src/lib/module-host/embed-payload.ts",
       "source": "src/lib/module-host/embed-payload.ts",
-      "sha256": "b0ab42d90ee34f67781c5957a4fcb3201aa8d0e6bb4071453c244ac2fdf6be9e"
+      "sha256": "1f7fa8993d033fce21b1cbe309cd8df8e4a9e3c4b955f2712b246aa9107f80be"
     },
     {
       "path": "official/ui/core/src/lib/module-host/island-host-api.ts",
       "source": "src/lib/module-host/island-host-api.ts",
-      "sha256": "1c575d06dacaa443e90f5e0ee4bb9787345accb3f254e639265732bc1e33631b"
+      "sha256": "c889be5ccb4ccb0e3569fb9b28f75105d312b15ecd45c3d0935459606661be7b"
     },
     {
       "path": "official/ui/core/src/lib/module-host/island-mount.ts",
       "source": "src/lib/module-host/island-mount.ts",
-      "sha256": "f04bff3d27825391654b05f83adcbd1f9fb47b1908162673e4a73b24c043bc6e"
+      "sha256": "3ddf1853a3e01ea47ff36a17afe5dda47c47dbd9e370976d17f99aaf555800fe"
     },
     {
       "path": "official/ui/core/src/lib/module-host/island-navigation.ts",
@@ -1295,7 +1295,7 @@
     {
       "path": "official/ui/core/src/lib/module-kit/shims/stores.ts",
       "source": "src/lib/module-kit/shims/stores.ts",
-      "sha256": "5c67007e1e9d84c942a436b2a163fd632d0391611b516f340880e144c1e607ef"
+      "sha256": "4c95e5ffb04f2257b44cb50ca5ca50433c420474491cd7c992e4122348e1a15c"
     },
     {
       "path": "official/ui/core/src/lib/module-kit/types.ts",
@@ -1360,7 +1360,7 @@
     {
       "path": "official/ui/core/src/lib/pwa/notifications-banner.svelte",
       "source": "src/lib/pwa/notifications-banner.svelte",
-      "sha256": "cb2e2558ea0899aa7bce0d12b14af1cc77c14578e8dbe96f1d896b820b5b48a4"
+      "sha256": "b22597d94115b87f8e8b5c5b1e1d3505f0f536e0b0f38536a0bd97dcbbb4079d"
     },
     {
       "path": "official/ui/core/src/lib/pwa/push-prompt.ts",
@@ -1460,7 +1460,7 @@
     {
       "path": "official/ui/core/src/lib/voice/dictation-readiness.ts",
       "source": "src/lib/voice/dictation-readiness.ts",
-      "sha256": "65166141300818762db70df4f9bc3e94100772d6c7dd9cd7bd7b67f655a98b92"
+      "sha256": "5e052fa8db6436cbe4c094b7292125c60acdf823c2d84eed07936e611c0caf72"
     },
     {
       "path": "official/ui/core/src/lib/voice/microphone.ts",
@@ -1475,7 +1475,7 @@
     {
       "path": "official/ui/core/src/lib/voice/voice-dictation.svelte",
       "source": "src/lib/voice/voice-dictation.svelte",
-      "sha256": "ef9663e01ae8378a288e317931bb71561495fe97176f7f7bc235c6806fed8d60"
+      "sha256": "b4da79bb598b650edede2882bc469623103719d3131a3a993dc882b22e7555b1"
     },
     {
       "path": "official/ui/core/src/lib/voice/voice-failure-message.ts",
@@ -1627,13 +1627,11 @@
         "nav_company",
         "nav_company_brand",
         "nav_company_coworkers",
-        "nav_company_info",
         "nav_company_ledger",
         "nav_company_members",
         "nav_company_org",
         "nav_company_profile",
         "nav_company_sections",
-        "nav_page_about",
         "nav_page_back_home",
         "nav_page_sections",
         "nav_settings",
@@ -1680,13 +1678,10 @@
         "presence_status_update_failed_http",
         "pwa_banner_add_to_home_screen",
         "pwa_banner_allow_app",
-        "pwa_banner_allow_app_long",
         "pwa_banner_allow_site",
-        "pwa_banner_allow_site_long",
         "pwa_banner_ask_floating",
         "pwa_banner_ask_sidebar",
         "pwa_banner_ask_title",
-        "pwa_banner_blocked_sentence",
         "pwa_banner_blocked_title",
         "pwa_banner_install_first_body",
         "pwa_banner_install_first_title",
@@ -1852,7 +1847,7 @@
       "files": [
         {
           "path": "official/ui/core/src/lib/paraglide/messages/_index.js",
-          "sha256": "b1f0204abc559311e24fcdf9aea90a65c63fffab86a6296f6857e3d164e7608b"
+          "sha256": "a3938426ec9b3045dd08c5104a897e3d7e60637b03080c9ff1f698b4677eef0b"
         },
         {
           "path": "official/ui/core/src/lib/paraglide/messages/ai_usage_billing_line.js",
@@ -2391,10 +2386,6 @@
           "sha256": "32e37b79dd9a8953dce0004282acfe48c2fa1df3ab7308b46df06906c4c26b2a"
         },
         {
-          "path": "official/ui/core/src/lib/paraglide/messages/nav_company_info.js",
-          "sha256": "04437ebca2d5baa042e4c792be0e1b31c1d7ad2e98708833b655e3aaf14a08d2"
-        },
-        {
           "path": "official/ui/core/src/lib/paraglide/messages/nav_company_ledger.js",
           "sha256": "0981da372f4fac72f5a1bdbfbe0846c80660a133171ee6e778909352ac0f5c53"
         },
@@ -2413,10 +2404,6 @@
         {
           "path": "official/ui/core/src/lib/paraglide/messages/nav_company_sections.js",
           "sha256": "3aa26fe7fd8c84229814bf45f142f384250d75d0e6632072dfb82efffb264426"
-        },
-        {
-          "path": "official/ui/core/src/lib/paraglide/messages/nav_page_about.js",
-          "sha256": "c686e01c498b37ccd6948701d049c46188dbf796b803a1512948dfa1eaae6619"
         },
         {
           "path": "official/ui/core/src/lib/paraglide/messages/nav_page_back_home.js",
@@ -2607,16 +2594,8 @@
           "sha256": "e1eade562fc21b82243fd821ddc5264f301436ddc9f951e85781a94d8c28c059"
         },
         {
-          "path": "official/ui/core/src/lib/paraglide/messages/pwa_banner_allow_app_long.js",
-          "sha256": "7ae8aff07eafa545a420b57647fd952db4fdf5eef55bfe30d064f68eb8efa870"
-        },
-        {
           "path": "official/ui/core/src/lib/paraglide/messages/pwa_banner_allow_site.js",
           "sha256": "41fbdcdbf7431b4e313be6594e285ba55ad3fe4a90c0dcbe329ee876cd257b9e"
-        },
-        {
-          "path": "official/ui/core/src/lib/paraglide/messages/pwa_banner_allow_site_long.js",
-          "sha256": "7118b287a810b91569ea52eca17e10d4889db943e65271714e4210e0c4a677dd"
         },
         {
           "path": "official/ui/core/src/lib/paraglide/messages/pwa_banner_ask_floating.js",
@@ -2629,10 +2608,6 @@
         {
           "path": "official/ui/core/src/lib/paraglide/messages/pwa_banner_ask_title.js",
           "sha256": "a4336b4985ff639c0a6ad8450b0f55ac79a1693ae199640a0cb5c5d6e8e7f47c"
-        },
-        {
-          "path": "official/ui/core/src/lib/paraglide/messages/pwa_banner_blocked_sentence.js",
-          "sha256": "9023e85f28389fbf4e4280c19c5084fc179f0508ffdb211b2b3c8017ca4e90ba"
         },
         {
           "path": "official/ui/core/src/lib/paraglide/messages/pwa_banner_blocked_title.js",

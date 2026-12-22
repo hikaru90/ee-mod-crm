@@ -8,6 +8,8 @@
     ref = $bindable(null),
     class: className,
     sideOffset = 4,
+    /* Never touches the screen's edge (owner 2026-12-22). */
+    collisionPadding = 16,
     align = 'center',
     portalProps,
     ...restProps
@@ -21,9 +23,10 @@
     bind:ref
     data-slot="popover-content"
     {sideOffset}
+    {collisionPadding}
     {align}
     class={cn(
-      'glass text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 flex flex-col gap-2.5 rounded-xl p-2.5 text-xs shadow-xl shadow-black/5 duration-100 data-[side=inline-start]:slide-in-from-right-2 data-[side=inline-end]:slide-in-from-left-2 z-50 w-72 origin-(--transform-origin) outline-hidden',
+      'glass text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 flex flex-col gap-2.5 rounded-xl p-2.5 text-xs shadow-xl shadow-black/5 duration-100 data-[side=inline-start]:slide-in-from-right-2 data-[side=inline-end]:slide-in-from-left-2 z-50 w-72 max-w-[calc(100vw-2rem)] origin-(--transform-origin) outline-hidden',
       className,
     )}
     {...restProps}

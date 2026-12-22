@@ -12,7 +12,7 @@ import {
 
 /**
  * The Tier A trace wire (plan/traces-phone-home.md §2), its sets in
- * ./trace-sets.ts: the strict schema a box's exporter sends with and the hub parses
+ * ./trace-sets.ts: the strict schema a box's exporter sent with and the hub parsed
  * with — the allowlist on both ends, so an extra key anywhere is refused. Three of its closed sets
  * are the core's vocabulary (run kinds, error codes, log contexts): the core passes its own (a module
  * gets them as `ctx.traces`, box-traces.ts). Traces stay private: nothing sends this wire anywhere now.

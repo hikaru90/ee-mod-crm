@@ -6,6 +6,7 @@ import {
   ISLAND_HOST_GLOBAL,
   type IslandClientEntry,
   type IslandHostApi,
+  type UiKit,
 } from '../../../contracts/official-module'
 import { clientService } from './client-services'
 import { islandNavigation, type IslandNavigationApi } from './island-navigation'
@@ -135,10 +136,36 @@ export function installIslandHost(sync: Sync, pageData: () => Record<string, unk
 }
 
 /** Load an island client entry (a seam: component specs replace it). */
-export async function importIslandEntry(url: string): Promise<IslandClientEntry> {
-  const entry = (await import(/* @vite-ignore */ url)) as Partial<IslandClientEntry>
-  if (typeof entry.hydrate !== 'function')
-    throw new Error(`island entry ${url} exports no hydrate()`)
+export async function importIslandEntry(url: string, uiKit?: string): Promise<IslandClientEntry> {
+  const known = islandEntries.get(url)
+  if (known) return known
+  const entry = uiKit ? createIslandOn(uiKit, url) : importOwnEntry(url)
+  islandEntries.set(url, entry)
+  // A failed download is tried again on the next visit.
+  entry.catch(() => islandEntries.delete(url))
+  return entry
+}
+
+/** One entry per URL for the life of the page, as the browser keeps one module per URL. */
+const islandEntries = new Map<string, Promise<IslandClientEntry>>()
+
+/** A bundle from before the kernel's UI kit: the file is the entry, with its own Svelte inside. */
+async function importOwnEntry(url: string): Promise<IslandClientEntry> {
+  return withHydrate(url, (await import(/* @vite-ignore */ url)) as Partial<IslandClientEntry>)
+}
+
+/** The entry on its own instance of the kernel's kit, so no two entries share a runtime or island state. */
+async function createIslandOn(uiKit: string, url: string): Promise<IslandClientEntry> {
+  const [kit, file] = await Promise.all([
+    import(/* @vite-ignore */ uiKit) as Promise<{ createUiKit: () => { uiKit: UiKit } }>,
+    import(/* @vite-ignore */ url) as Promise<{ createIsland?: (kit: UiKit) => Promise<Partial<IslandClientEntry>> }>,
+  ])
+  if (typeof file.createIsland !== 'function') throw new Error(`island entry ${url} exports no createIsland()`)
+  return withHydrate(url, await file.createIsland(kit.createUiKit().uiKit))
+}
+
+function withHydrate(url: string, entry: Partial<IslandClientEntry>): IslandClientEntry {
+  if (typeof entry.hydrate !== 'function') throw new Error(`island entry ${url} exports no hydrate()`)
   return entry as IslandClientEntry
 }
 

@@ -3,15 +3,14 @@
  * component, helper and island shim a module page uses, from one SDK entry, so a module's `.svelte`
  * and route files import the SDK, never `$lib/*` or `$app/*`.
  *
- * Mechanism: these are re-exports of the core's own sources. The module build resolves `$lib/...`
- * for any importer (scripts/module-build/build.mjs `libResolver`), so what a module reaches through
- * the kit is built exactly as before, when it imported the core path itself:
- *  - `$lib/components/**` and `.svelte` files are BUNDLED and compiled with the module's own Svelte
- *    runtime (rules.mjs `isHostSpecifier`), in the server render and in the island;
+ * The kernel serves this kit: the core build compiles it once (scripts/module-build/ui-kit.mjs) and a
+ * module's bundle reads the running core's, so a change here needs no module release. An export or prop a
+ * released module uses must stay. These are re-exports of the core's own sources; in the kit's build:
+ *  - `$lib/components/**` and `.svelte` files are bundled into the kit with its Svelte runtime
+ *    (rules.mjs `isHostSpecifier`), in the server render and in the island;
  *  - `$app/*` / `$env/dynamic/public` map to the island shims (rules.mjs CLIENT_SHIMS, SERVER_SHIMS);
  *  - other `$lib/*` (title, the locale) are host-surface reads on the server and bundled in the island.
- * The host-surface generator follows the module's relative imports into this folder, so a core file
- * reached only through the kit still lands in contracts/host-surface.lock.json.
+ * The host-surface generator reads this file too, so a core file reached only through the kit lands in contracts/host-surface.lock.json.
  *
  * Not in the barrel `../index.ts`: that one is server code with no Svelte in it. Import this as
  * `.../contracts/sdk/official/ui` from `.svelte` files; route server files take their types from

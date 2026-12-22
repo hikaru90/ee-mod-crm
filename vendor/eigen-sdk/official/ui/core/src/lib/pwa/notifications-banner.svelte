@@ -1,5 +1,4 @@
 <script lang="ts">
-  import BellOff from '@lucide/svelte/icons/bell-off'
   import BellRing from '@lucide/svelte/icons/bell-ring'
   import X from '@lucide/svelte/icons/x'
   import { onMount } from 'svelte'
@@ -28,17 +27,14 @@
    *   home-screen app has its own permission and subscription on iPhone/iPad,
    *   so it must offer this itself (bug 87f5b9f8)
    * - inline: Settings → Account → Notifications, no "Not now"
-   * - top: only while notifications are blocked — a bar pinned at the top of
-   *   every signed-in page (owner, 2026-11-23), no "Not now"; it re-reads the
-   *   permission when the person comes back (focus / tab visible), so it goes
-   *   once they allow notifications again. Sidebar and floating leave a
-   *   block to it.
+   * While notifications are blocked, sidebar and floating stay away: the bell
+   * says so (notification-bell.svelte, owner 2026-12-22; was a bar on every page).
    *
    * The permission prompt only ever comes from the person's tap on "Turn on"
    * (iOS refuses it otherwise): `enable` asks for it before anything else.
    */
   type Props = {
-    variant?: 'sidebar' | 'floating' | 'inline' | 'top'
+    variant?: 'sidebar' | 'floating' | 'inline'
     /** Only in the installed app (display-mode standalone). */
     standaloneOnly?: boolean
     readEnv?: () => Promise<PushEnvironment>
@@ -61,7 +57,7 @@
   let dismissed = $state(false)
 
   function readDismissed(s: PushPromptState): boolean {
-    if (variant === 'inline' || variant === 'top') return false
+    if (variant === 'inline') return false
     try {
       return localStorage.getItem(pushPromptDismissKey(s, standalone)) === '1'
     } catch {
@@ -108,48 +104,17 @@
         if (promptState) dismissed = readDismissed(promptState)
       })
       .catch((err) => console.error('[pwa] could not read the notification state', err))
-    if (variant !== 'top') return
-    // Allowing notifications happens in the browser's or phone's settings, outside the page.
-    const reread = () =>
-      refresh().catch((err) => console.error('[pwa] could not re-read the notification state', err))
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') reread()
-    }
-    window.addEventListener('focus', reread)
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      window.removeEventListener('focus', reread)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
   })
 
   const offered = $derived(
-    variant === 'top'
-      ? promptState === 'denied'
-      : promptState === 'ask' ||
-          promptState === 'install-first' ||
-          (variant === 'inline' && promptState === 'denied'),
+    promptState === 'ask' ||
+      promptState === 'install-first' ||
+      (variant === 'inline' && promptState === 'denied'),
   )
   const visible = $derived(!dismissed && (!standaloneOnly || standalone) && offered)
 </script>
 
-{#if visible && variant === 'top'}
-  <div
-    class="sticky top-0 z-30 flex shrink-0 items-center gap-2 border-b border-border bg-background px-3 py-2 type-body"
-    role="status"
-    aria-label={m.pwa_banner_region()}
-    data-testid="push-banner"
-    data-state={promptState}
-  >
-    <BellOff class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-    <p class="min-w-0">
-      <span class="font-medium">{m.pwa_banner_blocked_sentence()}</span>
-      <span class="text-muted-foreground">
-        {standalone ? m.pwa_banner_allow_app_long() : m.pwa_banner_allow_site_long()}
-      </span>
-    </p>
-  </div>
-{:else if visible}
+{#if visible}
   <div
     class={[
       'flex gap-2.5 rounded-lg border border-border bg-background p-3 type-body',
