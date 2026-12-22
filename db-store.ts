@@ -812,10 +812,11 @@ export class PgCrmStore implements CrmStore {
     return row ? toSyncLink(row) : null
   }
 
+  /** `::text::jsonb`: a bare `::jsonb` makes the driver encode the already encoded text once more, and the base comes back as a string. */
   async addSyncLink(l: Omit<SyncLink, 'id'>): Promise<SyncLink> {
     try {
       const [row] = await this.sql.unsafe<SyncLinkRow[]>(
-        `INSERT INTO sync_link (source_kind, source_id, list_id, record_id, base, synced_at, last_error) VALUES ($1, $2, $3, $4::uuid, $5::jsonb, $6, $7) RETURNING ${SYNC_LINK_COLUMNS}`,
+        `INSERT INTO sync_link (source_kind, source_id, list_id, record_id, base, synced_at, last_error) VALUES ($1, $2, $3, $4::uuid, $5::text::jsonb, $6, $7) RETURNING ${SYNC_LINK_COLUMNS}`,
         [l.sourceKind, l.sourceId, l.listId, l.recordId, JSON.stringify(l.base), l.syncedAt, l.lastError],
       )
       return toSyncLink(row!)
@@ -833,7 +834,7 @@ export class PgCrmStore implements CrmStore {
       params.push(value)
       sets.push(`${column} = $${params.length}${cast}`)
     }
-    if (patch.base !== undefined) set('base', JSON.stringify(patch.base), '::jsonb')
+    if (patch.base !== undefined) set('base', JSON.stringify(patch.base), '::text::jsonb')
     if (patch.syncedAt !== undefined) set('synced_at', patch.syncedAt)
     if (patch.lastError !== undefined) set('last_error', patch.lastError)
     if (sets.length === 0) return

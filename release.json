@@ -1,7 +1,7 @@
 {
   "id": "crm",
-  "version": "0.4.2",
-  "coreApi": "^1.12.0",
+  "version": "0.5.0",
+  "coreApi": "^1.22.0",
   "mounts": [
     {
       "prefix": "/m/crm",

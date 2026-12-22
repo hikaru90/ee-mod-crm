@@ -29,6 +29,7 @@ export const CORE_MODULE_IDS = [
   'assistant',
   'backups',
   'brand',
+  'business-ledger',
   'calendar',
   'calls',
   'chat-gateway',

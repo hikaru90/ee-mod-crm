@@ -272,7 +272,7 @@
                   <div class="flex flex-wrap gap-2">
                     {#each managerOptions(normalizedPeople, p.id) as o (o.id)}
                       <label
-                        class="flex cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-2.5 py-1.5 text-sm"
+                        data-slot="choice" class="flex cursor-pointer items-center gap-2 rounded-(--button-radius) bg-card px-2.5 py-1.5 text-sm shadow-(--field-shadow)"
                       >
                         <Checkbox
                           value={o.id}

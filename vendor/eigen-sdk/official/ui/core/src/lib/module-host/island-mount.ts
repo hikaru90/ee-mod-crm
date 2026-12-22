@@ -9,6 +9,8 @@ import { importIslandEntry } from './island-host-api'
  * entry is destroyed and the new one hydrated on its fresh server HTML. Calls run one after another.
  */
 export type IslandMountSource = {
+  /** The module the html belongs to: `data-island` on the element follows it (the core lays pages out by it). */
+  id: string
   client: string
   /** The kernel's UI kit the entry runs on; absent for a bundle that carries its own. */
   uiKit?: string
@@ -53,7 +55,7 @@ export function createIslandMount(opts: {
   /** An island-own host API (an embed's); absent, the island uses `window.__eigenIslandHost`. */
   host?: IslandHostApi
   /**
-   * The element that carries `data-hydrated="true"` while the island's entry owns its html.
+   * The element that carries `data-island` (the module's id) and `data-hydrated="true"` while the island's entry owns its html.
    * Until then (first load, or another entry's fresh server html after a navigation) the markup
    * takes no input: anything waiting to click or pick a file waits for this.
    */
@@ -79,6 +81,7 @@ export function createIslandMount(opts: {
     if (instance) {
       instance.destroy()
       instance = null
+      opts.hydratedOn().dataset.island = next.id
       target.innerHTML = next.html
     }
     entryUrl = next.client

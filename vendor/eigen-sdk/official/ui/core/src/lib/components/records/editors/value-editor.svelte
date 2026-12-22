@@ -98,6 +98,13 @@
     finished = commitText(e.currentTarget)
   }
 
+  /** A date chosen in the calendar is the answer: saved and closed. (Leaving the field for the calendar is not.) */
+  function onpick(): void {
+    if (!field || !commitText(field)) return
+    finished = true
+    onclose()
+  }
+
   const inputType = $derived(
     attribute.type === 'email'
       ? 'email'
@@ -189,7 +196,8 @@
         inputmode={attribute.type === 'number' || attribute.type === 'currency' ? 'decimal' : undefined}
         bind:value={draft}
         {onkeydown}
-        {onblur}
+        onblur={attribute.type === 'date' ? undefined : onblur}
+        {onpick}
         autofocus
         aria-label={attribute.title}
         aria-invalid={invalid}

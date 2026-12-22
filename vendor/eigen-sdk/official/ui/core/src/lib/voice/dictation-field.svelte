@@ -56,10 +56,10 @@
   const dock = $derived(
     kind === 'input'
       ? active
-        ? 'absolute inset-0.5 flex items-center rounded-[5px] bg-background px-0.5'
+        ? 'absolute inset-0.5 flex items-center rounded-(--button-radius) bg-card px-0.5'
         : 'absolute inset-y-0 right-0.5 flex items-center'
       : active
-        ? 'absolute inset-x-1 bottom-1 flex items-center rounded-md bg-background px-0.5'
+        ? 'absolute inset-x-1 bottom-1 flex items-center rounded-(--button-radius) bg-card px-0.5'
         : 'absolute right-1 bottom-1 flex items-center',
   )
 </script>

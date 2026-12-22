@@ -186,7 +186,7 @@
               {#each draftManagers as id (id)}<input type="hidden" name="reports_to_user_ids" value={id} />{/each}
               <div class="flex flex-wrap gap-2">
                 {#each managerOptions(people, p.id) as o (o.id)}
-                  <label class="flex cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-2.5 py-1.5 text-sm">
+                  <label data-slot="choice" class="flex cursor-pointer items-center gap-2 rounded-(--button-radius) bg-card px-2.5 py-1.5 text-sm shadow-(--field-shadow)">
                     <Checkbox
                       value={o.id}
                       bind:checked={() => draftManagers.includes(o.id), () => toggleManager(o.id)}

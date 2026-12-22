@@ -1,6 +1,6 @@
 {
   "$comment": "Written by the core's scripts/sdk-vendor.mjs: the core sources the UI kit reaches, copied with $lib rewritten to relative paths. Never edit; re-vendor.",
-  "commit": "836ccce68674f4411f5f5d957dc8754f615e4b3a",
+  "commit": "dbc4be96ba81c4a14aaef5040a6d4e190738064a",
   "files": [
     {
       "path": "official/ui/core/contracts/official-module.ts",
@@ -10,7 +10,7 @@
     {
       "path": "official/ui/core/src/lib/access/capabilities.ts",
       "source": "src/lib/access/capabilities.ts",
-      "sha256": "e4b8c4771967f7a49f8f83573f0b2bb0a6981064ac5b09109a174c1269da42f4"
+      "sha256": "7d5d087a259d489e6fa3fa90d89b7094b53b027210661d9393f561656a50a07f"
     },
     {
       "path": "official/ui/core/src/lib/ai-usage/billing.ts",
@@ -205,12 +205,12 @@
     {
       "path": "official/ui/core/src/lib/components/records/editors/value-display.svelte",
       "source": "src/lib/components/records/editors/value-display.svelte",
-      "sha256": "b94412ec533103675b8aa6c1e3f86a84429e6641f840ffc328c94fc877814331"
+      "sha256": "80d4bd81f382007f894d937530fedf8c90ad2ab50c3a67e9dedf48ce0e45c95a"
     },
     {
       "path": "official/ui/core/src/lib/components/records/editors/value-editor.svelte",
       "source": "src/lib/components/records/editors/value-editor.svelte",
-      "sha256": "38d7943406bc6b3b74401f299b3fb5c75c3d52ff07f74d4b4f2d18b85021df9c"
+      "sha256": "1b86e8b0c430300d2d298952894416f139f7c44f4238b1ac28c15135ca6d674d"
     },
     {
       "path": "official/ui/core/src/lib/components/records/filter-operand.svelte",
@@ -291,6 +291,11 @@
       "path": "official/ui/core/src/lib/components/records/view.ts",
       "source": "src/lib/components/records/view.ts",
       "sha256": "d0ee70bb1d6ccf9e92b9202689c99fb97f1082b0eeb72a28e0dce346e36e1ee9"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/settings/model-picker.svelte",
+      "source": "src/lib/components/settings/model-picker.svelte",
+      "sha256": "2f67f10f692a12c572593672239c18c8bb592daacc57e5aeba74f4f9b76ed909"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-action.svelte",
@@ -505,12 +510,107 @@
     {
       "path": "official/ui/core/src/lib/components/ui/button/button.svelte",
       "source": "src/lib/components/ui/button/button.svelte",
-      "sha256": "96da0d072e50c837ec6e7a6fa6ac10abb4e8108264d66a162a068ac20bd7eb7f"
+      "sha256": "c0a53c614babe35c2383c591903316cbe509ea92184f9265cc97626735be55d3"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/button/index.ts",
       "source": "src/lib/components/ui/button/index.ts",
       "sha256": "4c29a299623425aef091e6c549e457c345ad067f9c437831342b41db57a6a1ce"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-caption.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-caption.svelte",
+      "sha256": "44dfd5af94cd58532f35717d630fa1a39c43906816393f4fed025a9c0c074b1c"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-cell.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-cell.svelte",
+      "sha256": "6c66ae17b340fa0b4ef906cab5e978d90b13108e494e064702694e6d60fbb9f1"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-day.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-day.svelte",
+      "sha256": "8d0857c498b3291deb10523ef4c9c5ebece5cd1fdd8786a616124e939bbbd236"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-grid-body.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-grid-body.svelte",
+      "sha256": "f8e8eacd30aef6686c33304e0475ef7111ae0fa9dc37a856e243fbcb8024f5d4"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-grid-head.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-grid-head.svelte",
+      "sha256": "5a90a022eb82dde2a7ae71d4a86ff79b40bdcf882ff93774d62c469df548eed8"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-grid-row.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-grid-row.svelte",
+      "sha256": "e3bab81b031a4a207aa4efca61d51ccda835d835544162f1a848a0c3a5077e75"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-grid.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-grid.svelte",
+      "sha256": "d8261cdaf54e54140ae61a0e7e659cb771e22dc038b430643498bb488f2ac507"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-head-cell.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-head-cell.svelte",
+      "sha256": "f8b7602b8cb3e14067260425791db5e8d52f85784d9f40e09309f09de4445b56"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-header.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-header.svelte",
+      "sha256": "2a626cb0b09d73989de1c776d13f90dd0872d9981bda005781105a50bf3b79e7"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-heading.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-heading.svelte",
+      "sha256": "fb7ec78241822c97a77a14e3e8c938a25e0f8f59ed09e7f390f6338f819e95f8"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-month-select.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-month-select.svelte",
+      "sha256": "f22350e20fed46e21364811632ac91b71f66531db395a1c73e93cf1f519fbb17"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-month.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-month.svelte",
+      "sha256": "bc1d0a4e02f9f41ab43dfc16c992196d193292e924a58c3a6cdb0c8a9388d33c"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-months.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-months.svelte",
+      "sha256": "4d952073ae6cc5bb76a426a10b60a985bfda77b08d4a65423f54749572ed2700"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-nav.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-nav.svelte",
+      "sha256": "084c9b07eb8006bb473a6496503699d0762007f7419e0d1435658c009513f82f"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-next-button.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-next-button.svelte",
+      "sha256": "2b4321cfa6c73bc57e3d6cdeb0c3c34d9b404d69ef4f97817dd4753ad04d0a0f"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-prev-button.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-prev-button.svelte",
+      "sha256": "0e22ae67c3241dcc145829f5992ccfb771223256d882003f3af10b5c7b0ba0a8"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar-year-select.svelte",
+      "source": "src/lib/components/ui/calendar/calendar-year-select.svelte",
+      "sha256": "0165971f8ae6ada3d34a25f326b52a78755450c8e550093e2e9417a68f53f7ef"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/calendar.svelte",
+      "source": "src/lib/components/ui/calendar/calendar.svelte",
+      "sha256": "c70762c3a16c09f11a7a4b1d8fd1bbf1d7115d20d20c61f43e394f62e9e24b77"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/calendar/index.ts",
+      "source": "src/lib/components/ui/calendar/index.ts",
+      "sha256": "f81c71d408c50b879ae00a24335734e3ff7922293dce1656ea31c28a8173cdc2"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/card/card-action.svelte",
@@ -555,7 +655,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/checkbox/checkbox.svelte",
       "source": "src/lib/components/ui/checkbox/checkbox.svelte",
-      "sha256": "cc25094fb7ecad5f71733cbf515434bb395de4b6d7ba453298e57f9e72f2857e"
+      "sha256": "268e91d87f37bdb1985f490810d5688e653d9de476abbec5a63c622f52519677"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/checkbox/index.ts",
@@ -621,6 +721,11 @@
       "path": "official/ui/core/src/lib/components/ui/command/index.ts",
       "source": "src/lib/components/ui/command/index.ts",
       "sha256": "0e427102f2ca74f024f104aba811fc9c8852deac397bf09ed2a1d65dad36b1d7"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/date-field/date-field.svelte",
+      "source": "src/lib/components/ui/date-field/date-field.svelte",
+      "sha256": "f820025bc17bf8f0183bb797dd77374b94634566d4e57e4bd7d86584ef99c2ed"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/dialog/dialog-close.svelte",
@@ -695,7 +800,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/dropdown-menu/dropdown-menu-content.svelte",
       "source": "src/lib/components/ui/dropdown-menu/dropdown-menu-content.svelte",
-      "sha256": "8a7adbc5832300c34f90f0ca0f16793bc9efaa808552ec029bbad81ba9d344b8"
+      "sha256": "b2046b4f00695ea01eed71eb1265b6253d74158cb87ccdaf433da7b8747425e6"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/dropdown-menu/dropdown-menu-group-heading.svelte",
@@ -745,7 +850,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/dropdown-menu/dropdown-menu-sub-content.svelte",
       "source": "src/lib/components/ui/dropdown-menu/dropdown-menu-sub-content.svelte",
-      "sha256": "f9ff1a72531f6247c509b024ec8bcd8a7f08188d03e9561b79963763fc2fbaf9"
+      "sha256": "98a90fda049647de1f03b218c26bb4c8abc1379159c404399394811337727a8c"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/dropdown-menu/dropdown-menu-sub-trigger.svelte",
@@ -806,6 +911,11 @@
       "path": "official/ui/core/src/lib/components/ui/empty/index.ts",
       "source": "src/lib/components/ui/empty/index.ts",
       "sha256": "2969750549e68f2cf14e8a6f46bdaf93bdd4a6fe252b000e802805c94f4a0f26"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/ui/field-surface.ts",
+      "source": "src/lib/components/ui/field-surface.ts",
+      "sha256": "31337b2db8955bbd3c04a1c660ca2de8b28abdcb453ee7ca76403874619f9247"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/field/field-content.svelte",
@@ -900,7 +1010,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/input-group/input-group.svelte",
       "source": "src/lib/components/ui/input-group/input-group.svelte",
-      "sha256": "9621d8df0e8c7af9eea60a24ee4a57f099ab9de02ed61057e4d6127af5439ed2"
+      "sha256": "205d5d8ea3b717621bc6a3c89b39f642f3f44464e4250597d627c72f9ebefb62"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/input/index.ts",
@@ -910,7 +1020,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/input/input.svelte",
       "source": "src/lib/components/ui/input/input.svelte",
-      "sha256": "3e44271a1f1e75c564e9328fe0ac92bfcf0ffa683db90150ad10fba62d6a48af"
+      "sha256": "19acb4714c02d4837b10c3e61412464a610e97b1da9d0ce87cd70c6d6ce279d8"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/item/index.ts",
@@ -1000,7 +1110,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/native-select/native-select.svelte",
       "source": "src/lib/components/ui/native-select/native-select.svelte",
-      "sha256": "f78ecec4bb91384e232b21d5c5cacf1127c60bdf44ade1dfc3f3c58a7e14d4eb"
+      "sha256": "8e5141d7cc81972ca3c5a0b43bf4abe6a593a6dadbba99bd1a62ee686338a62a"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/popover/index.ts",
@@ -1015,7 +1125,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/popover/popover-content.svelte",
       "source": "src/lib/components/ui/popover/popover-content.svelte",
-      "sha256": "8fd09a0e21bcdeb5b8a58b94043facb41ef21aff6fa7c42b337e87531fced802"
+      "sha256": "76227b1a38cb19b8acf39440c06b3aaf6e8138d50ea726da8ad668cbd6196f4c"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/popover/popover-description.svelte",
@@ -1055,7 +1165,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/radio-group/radio-group-item.svelte",
       "source": "src/lib/components/ui/radio-group/radio-group-item.svelte",
-      "sha256": "f41532adb99439bbf50b341e29501547b254125b9a8adbddafa945d326f9583f"
+      "sha256": "4323b5a8dc83aa3988767f6e87741507831d7fb3b887af8b5e0f7093a5f0e453"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/radio-group/radio-group.svelte",
@@ -1070,7 +1180,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/search-field/search-field.svelte",
       "source": "src/lib/components/ui/search-field/search-field.svelte",
-      "sha256": "1fdb3170132bd5750e0df3278b28d1a17f07e64a71ea86c41b2af76674a6858d"
+      "sha256": "9d4b05a9b16dd9bcc1819118df683e47029f205d31bae85623d055e479c23e7d"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/select/index.ts",
@@ -1080,7 +1190,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/select/select-content.svelte",
       "source": "src/lib/components/ui/select/select-content.svelte",
-      "sha256": "862fac284bac1b923d2865dee6aac5621428255c50be94f7f6590f92053f4091"
+      "sha256": "1af625f6c0bd1a05b79c160cf948606719eecb8180827d5b7a1c762ebaeadf37"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/select/select-group-heading.svelte",
@@ -1095,7 +1205,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/select/select-item.svelte",
       "source": "src/lib/components/ui/select/select-item.svelte",
-      "sha256": "3bb69f225dadca689d4aa468aa4b4cf4660fba3e7de9751b4ddebfdab97caa43"
+      "sha256": "fa0d85ca169c1202852e406188271baa1e06726da7139deff765b0ecf6549357"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/select/select-label.svelte",
@@ -1125,7 +1235,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/select/select-trigger.svelte",
       "source": "src/lib/components/ui/select/select-trigger.svelte",
-      "sha256": "2e1194b3343a38ade322ad392e289d6aaa1db1eb111927ea0acc183b75d922a2"
+      "sha256": "f00e713a05ea11585109b98e5de1fa7472b13e50db8d9484ed1e834fd7af38fc"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/select/select.svelte",
@@ -1245,7 +1355,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/textarea/textarea.svelte",
       "source": "src/lib/components/ui/textarea/textarea.svelte",
-      "sha256": "5ebe288767e7e3f7b6b97e84ef2acdbcedb90453475e4c557bd8d0fd58d55017"
+      "sha256": "4152d395ac5bbd49fa08a50ae220b4d183fdec003f2a08eb1f9e19c4f190a574"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/toggle-group/index.ts",
@@ -1335,12 +1445,12 @@
     {
       "path": "official/ui/core/src/lib/coworkers/org-chart-tree.svelte",
       "source": "src/lib/coworkers/org-chart-tree.svelte",
-      "sha256": "f603c8b52cdbddb449a825efd2e4d3a6506810522f0c9761011d79442e0168aa"
+      "sha256": "868cf178953dd5b1abecc8645eead752c04e37d6ca928bce06222808e993f9f0"
     },
     {
       "path": "official/ui/core/src/lib/coworkers/org-diagram.svelte",
       "source": "src/lib/coworkers/org-diagram.svelte",
-      "sha256": "d7fdbaef2824e042e0e61be1feeb3b82d507137da7dad8ccdb7fa53e2c96e389"
+      "sha256": "45c9574739a9b16c9657360688aebcc5385285b4a8031b174e87f5653cc1b10b"
     },
     {
       "path": "official/ui/core/src/lib/coworkers/org-tree.ts",
@@ -1435,7 +1545,7 @@
     {
       "path": "official/ui/core/src/lib/module-host/island-mount.ts",
       "source": "src/lib/module-host/island-mount.ts",
-      "sha256": "3ddf1853a3e01ea47ff36a17afe5dda47c47dbd9e370976d17f99aaf555800fe"
+      "sha256": "460ab9168207fc6990ade9561130406accf7e3981e5d473e99d92ffe2d6e8912"
     },
     {
       "path": "official/ui/core/src/lib/module-host/island-navigation.ts",
@@ -1570,7 +1680,7 @@
     {
       "path": "official/ui/core/src/lib/shell/company-nav.ts",
       "source": "src/lib/shell/company-nav.ts",
-      "sha256": "36500bb9cbe2984d8f47dbf6cf1e3614177d9462a88aaaceb17acac6037894a4"
+      "sha256": "4e16d3445e342cb923116f45d81d2997f990ec9fb2637172245f872e0df6ac4c"
     },
     {
       "path": "official/ui/core/src/lib/shell/href.ts",
@@ -1580,7 +1690,7 @@
     {
       "path": "official/ui/core/src/lib/shell/module-icon.ts",
       "source": "src/lib/shell/module-icon.ts",
-      "sha256": "08df9d0585f8007484998e592256116c1c42b7424913a9374ea0f3745e84f3a6"
+      "sha256": "33f668d92eada2f00e016707ce259eaf5e8cffe04ea23f09bf4d46cfa762af15"
     },
     {
       "path": "official/ui/core/src/lib/shell/module-tone.ts",
@@ -1645,7 +1755,7 @@
     {
       "path": "official/ui/core/src/lib/voice/dictation-field.svelte",
       "source": "src/lib/voice/dictation-field.svelte",
-      "sha256": "1aa5d5a429a3cf9a7dc43940eaa28b98c4f52e0c55209a9747f70b6c03bf66e8"
+      "sha256": "cfd6ca1f765eb8fc274c342058110aa06c8476e026ec70a55823dd092f9a92ae"
     },
     {
       "path": "official/ui/core/src/lib/voice/dictation-insert.ts",
@@ -1722,6 +1832,19 @@
         "coworkers_off",
         "coworkers_saved",
         "coworkers_waiting_for_approval",
+        "date_field_clear",
+        "date_field_done",
+        "date_field_failed",
+        "date_field_not_found",
+        "date_field_outside",
+        "date_field_pick",
+        "date_field_reading",
+        "date_field_set",
+        "date_field_time",
+        "date_field_today",
+        "date_field_words_label",
+        "date_field_words_placeholder",
+        "date_field_words_time_placeholder",
         "domains_add",
         "domains_address_line2",
         "domains_another_name",
@@ -1822,7 +1945,6 @@
         "nav_company",
         "nav_company_brand",
         "nav_company_coworkers",
-        "nav_company_ledger",
         "nav_company_members",
         "nav_company_org",
         "nav_company_profile",
@@ -1998,6 +2120,10 @@
         "reminders_weekday_tu",
         "reminders_weekday_we",
         "reminders_weekdays",
+        "settings_llm_model_more",
+        "settings_llm_model_search",
+        "settings_llm_model_use",
+        "settings_llm_recommended",
         "table_sort_by",
         "ui_app_updated",
         "ui_avatar_unknown_person",
@@ -2044,7 +2170,7 @@
       "files": [
         {
           "path": "official/ui/core/src/lib/paraglide/messages/_index.js",
-          "sha256": "78311cce17bac51e623a42a42bb4082e36ed3bfa80e4b30721281643e7e112ae"
+          "sha256": "a22007fe51b92e1de566287bbef90b0748f99b855cb789bd76a63896851be51f"
         },
         {
           "path": "official/ui/core/src/lib/paraglide/messages/ai_usage_billing_line.js",
@@ -2181,6 +2307,58 @@
         {
           "path": "official/ui/core/src/lib/paraglide/messages/coworkers_waiting_for_approval.js",
           "sha256": "ed6320a1036cd6661ffb87634ed2a203b3fc58e7b661824bd097e39b2f13cf92"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_clear.js",
+          "sha256": "4d231b4d1ee709bf81ea29ccc4ad6bdce5087e8b69fe5d97a172d1586e64710c"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_done.js",
+          "sha256": "fd06c067d0bce86790c9f10debced4f9e2095484e527d1620543aa5c37b8f9bb"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_failed.js",
+          "sha256": "41845d9ba0eb8b8ed25938e2e31b7ff85b2b500eb7119f04d6f4438d432dee14"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_not_found.js",
+          "sha256": "9957e9686388f3cbe2fc422ee75620f917861a72d213833f9ff133d6abf0abda"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_outside.js",
+          "sha256": "74d27d1986acb57c7049622dbdd010924e2ff22af08b11e3d748899e6d160c69"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_pick.js",
+          "sha256": "258632a06919b9411b9b36b6a52c58ffbf5ac3d1cb5972ba470b2960db923e44"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_reading.js",
+          "sha256": "390ad3a86e9ab5401be90cbea4ddaa2c7d2dff8aa62ded95bb08403e30ea42b9"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_set.js",
+          "sha256": "9f488d7929c9df17755394248937fd7cac3170c951b1ab0295a4808ed58c086a"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_time.js",
+          "sha256": "3e6193a4ae06a6b9ebe2492fa0568c99968ae42ce4dbcd2d02400fa4afc9ac1b"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_today.js",
+          "sha256": "19f31788cef9e9d23cc57335dab42b1fc9a4324d590e21f3a496e4279555662b"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_words_label.js",
+          "sha256": "3649f329b47be6bf4eba382f706fcb4d1a23f5d477aeb0fa3bdeff1aab93b2ca"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_words_placeholder.js",
+          "sha256": "1a9ef15325820146690ab6276e8e0ed28b0413b79e150393ef368e47eb11e438"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/date_field_words_time_placeholder.js",
+          "sha256": "c0c22ab4ed7c144fad2e6064394a1cf6a97eb75587ec0eea28d117abb7b4b457"
         },
         {
           "path": "official/ui/core/src/lib/paraglide/messages/domains_add.js",
@@ -2581,10 +2759,6 @@
         {
           "path": "official/ui/core/src/lib/paraglide/messages/nav_company_coworkers.js",
           "sha256": "32e37b79dd9a8953dce0004282acfe48c2fa1df3ab7308b46df06906c4c26b2a"
-        },
-        {
-          "path": "official/ui/core/src/lib/paraglide/messages/nav_company_ledger.js",
-          "sha256": "0981da372f4fac72f5a1bdbfbe0846c80660a133171ee6e778909352ac0f5c53"
         },
         {
           "path": "official/ui/core/src/lib/paraglide/messages/nav_company_members.js",
@@ -3291,6 +3465,22 @@
           "sha256": "382821137d4089fb5cb47fe248fef5e8c22bb4614a7e2301706a08205c3cdf2d"
         },
         {
+          "path": "official/ui/core/src/lib/paraglide/messages/settings_llm_model_more.js",
+          "sha256": "ac491cb403a2516e37c244959bf97f0f9e42c54cd16e99aa5280f6dbf146ec62"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/settings_llm_model_search.js",
+          "sha256": "d263034264bae7b92d1edafbf14f15dbc539edc840ed619e8a04d907f31270af"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/settings_llm_model_use.js",
+          "sha256": "4b966774c0a914d49777c2d8413b77d2091a5c6987db2c22d6cb79ef13618e03"
+        },
+        {
+          "path": "official/ui/core/src/lib/paraglide/messages/settings_llm_recommended.js",
+          "sha256": "7e64e756400605ec9df212df9c7b1b386a7fb8809400edbf070b3512c3b9387a"
+        },
+        {
           "path": "official/ui/core/src/lib/paraglide/messages/table_sort_by.js",
           "sha256": "09e57e3c6cafad233a7e4acb1254579452776ab38b1efd2e515a17fc247a120d"
         },
@@ -3487,6 +3677,7 @@
     "$env/dynamic/public": "official/ui/core/src/lib/module-kit/shims/env-public.ts"
   },
   "packages": {
+    "@internationalized/date": "^3.12.3",
     "@lucide/svelte": "^1.94.0",
     "@sveltejs/kit": "^2.57.0",
     "bits-ui": "^2.24.3",

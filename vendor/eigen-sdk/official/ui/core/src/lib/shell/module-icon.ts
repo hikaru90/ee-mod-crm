@@ -1,4 +1,5 @@
 import type { Component } from 'svelte'
+import BookOpenText from '@lucide/svelte/icons/book-open-text'
 import Box from '@lucide/svelte/icons/box'
 import Brain from '@lucide/svelte/icons/brain'
 import Building2 from '@lucide/svelte/icons/building-2'
@@ -25,6 +26,7 @@ import type { ShellIcon } from 'eigen-sdk/official/shell'
 
 /** The icon an official module may name in its shell contribution, rendered (every SHELL_ICONS name). */
 const SHELL_ICON_COMPONENTS: Record<ShellIcon, Component> = {
+  'book-open-text': BookOpenText,
   'calendar-days': CalendarDays,
   contact: Contact,
   globe: Globe,

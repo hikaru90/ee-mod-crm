@@ -34,7 +34,7 @@
     bind:value
     type="search"
     dictation={false}
-    class={cn('surface-rim border-0 bg-card pl-9 focus-visible:ring-2 dark:bg-card', className)}
+    class={cn('pl-9', className)}
     {...restProps}
   />
 </div>

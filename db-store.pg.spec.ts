@@ -111,6 +111,16 @@ describe.skipIf(!url)('CRM store (Postgres, module role)', () => {
     expect(await sql`SELECT 1 FROM sync_link`).toHaveLength(0)
   })
 
+  it('0004_sync_base_object: a base stored as a JSON string becomes the object again, an object stays as it is', async () => {
+    await sql`TRUNCATE object, list, attribute, attribute_option, record, list_entry, value, view, note, sync_source, sync_link CASCADE`
+    const [o] = await sql`INSERT INTO object (slug, singular, plural) VALUES ('people', 'Person', 'People') RETURNING id`
+    const [r] = await sql`INSERT INTO record (object_id, created_at, created_by_kind, created_by_id) VALUES (${o!.id}, now(), 'sync', 'contacts') RETURNING id`
+    const base = { name: ['Ada'] }
+    await sql`INSERT INTO sync_link (source_kind, source_id, record_id, synced_at, base) VALUES ('contacts', 'c-1', ${r!.id}, now(), to_jsonb(${JSON.stringify(base)}::text)), ('contacts', 'c-2', ${r!.id}, now(), ${JSON.stringify(base)}::text::jsonb)`
+    await sql.unsafe(readFileSync(new URL('./migrations/0004_sync_base_object.sql', import.meta.url), 'utf8'))
+    expect((await sql`SELECT base FROM sync_link ORDER BY source_id`).map((l) => l.base)).toEqual([base, base])
+  })
+
   describeCrmStore('Postgres', async () => {
     await sql`TRUNCATE object, list, attribute, attribute_option, record, list_entry, value, view, note, sync_source, sync_link CASCADE`
     return new PgCrmStore(sql)

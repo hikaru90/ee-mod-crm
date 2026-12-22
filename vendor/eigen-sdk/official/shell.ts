@@ -31,6 +31,7 @@ export type ShellRoutes = {
  * A new one is added here and in src/lib/shell/module-icon.ts together.
  */
 export const SHELL_ICONS = [
+  'book-open-text',
   'calendar-days',
   'contact',
   'globe',

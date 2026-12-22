@@ -2,6 +2,7 @@ import type { DashboardSectionContribution } from '../dashboard'
 import { dashboardSections as recapSections } from './recap/dashboard'
 import type { ShellContribution } from '../shell'
 import { shell as brandShell } from './brand/shell'
+import { shell as businessLedgerShell } from './business-ledger/shell'
 import { shell as calendarShell } from './calendar/shell'
 import { shell as callsShell } from './calls/shell'
 import { shell as contactsShell } from './contacts/shell'
@@ -31,6 +32,7 @@ export const PUBLISHED_DASHBOARD_SECTIONS = [...recapSections] as const satisfie
 /** Every official module's shell contribution (routes, icon, blurb, events), in module-id order. */
 export const PUBLISHED_SHELL = [
   brandShell,
+  businessLedgerShell,
   calendarShell,
   callsShell,
   contactsShell,

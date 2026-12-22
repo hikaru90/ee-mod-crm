@@ -33,9 +33,10 @@
 
 {#if attribute.type === 'checkbox'}
   <span
+    data-slot="checked"
     class={[
-      'inline-flex size-4 items-center justify-center rounded-sm border',
-      value === true ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
+      'inline-flex size-4 items-center justify-center rounded-sm',
+      value === true ? 'bg-primary text-primary-foreground' : 'bg-card shadow-(--field-shadow-box)',
     ]}
     role="img"
     aria-label={value === true ? m.records_checked() : m.records_unchecked()}

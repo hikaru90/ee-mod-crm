@@ -90,7 +90,7 @@ export type DecisionAbout = { requestedBy: string; subjectUserId: string }
  * stands behind it; `confidence` appended with brand on the SDK).
  */
 export type ModuleDecisionPick<C extends string> =
-  | { outcome: 'decided'; choice: C; distribution: Record<string, number> | null; confidence: number | null }
+  | { outcome: 'decided'; choice: C; distribution: Record<string, number> | null; confidence: number | null; /** Appended (coreApi 1.21.0): its row in the decision log. */ decisionId?: string }
   | { outcome: 'pending' | 'observed' }
 // ── appended (website on the SDK): a kind whose current judge is the module's own ─────────────
 

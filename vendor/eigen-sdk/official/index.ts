@@ -108,3 +108,5 @@ export * from './ai-readiness'
 export * from './reader-locale'
 // ── GoBD archive (appended, coreApi 1.15.0): put/get/find/link, no delete or update (ctx.archive) ──
 export * from './archive'
+// ── business ledger (appended, coreApi 1.21.0): the sealed archive and the tamper-proof ledger for the module that keeps the books (ctx.books) ──
+export * from './books'

@@ -1165,3 +1165,76 @@ export function bindTestReaderLocale(locale: Locale, o: { people?: Record<string
     company: async () => company,
   })
 }
+
+// ── business ledger (appended, coreApi 1.21.0): the archive and the ledger in memory (ctx.books) ──
+import { createHash } from 'node:crypto'
+import type { BooksActor, BooksEntry, BooksPutInput, HostBooks } from './books'
+
+export type MemoryBooksDocument = BooksPutInput & { id: string; number: string; actor: BooksActor; status: 'active' | 'voided'; amendments: Array<{ actor: BooksActor; reason: string; metadata: BooksPutInput['metadata'] }>; voidReason: string | null }
+
+/**
+ * `ctx.books` in memory (the semantics of $lib/server/books/service.ts): `append` once per entry id,
+ * `put` once per bytes while the document is not void, amending or voiding a void document changes
+ * nothing. `failNext(n)` makes the next n writes throw, as when the core's database is away.
+ */
+export function memoryBooks(people: Array<BooksActor & { admin: boolean }>): HostBooks & {
+  entries: BooksEntry[]
+  documents: MemoryBooksDocument[]
+  failNext(n: number): void
+} {
+  const entries: BooksEntry[] = []
+  const documents: MemoryBooksDocument[] = []
+  let failing = 0
+  const write = () => {
+    if (failing > 0) {
+      failing--
+      throw new Error('memoryBooks: the core is away')
+    }
+  }
+  const find = (id: string) => {
+    const d = documents.find((x) => x.id === id)
+    if (!d) throw new Error(`archived document ${id} not found`)
+    return d
+  }
+  const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
+  return {
+    entries,
+    documents,
+    failNext: (n) => {
+      failing = n
+    },
+    person: async (_module, userId) => people.find((p) => p.id === userId) ?? null,
+    append: async (_module, entry) => {
+      write()
+      const at = entries.findIndex((e) => e.ledger === entry.ledger && e.id === entry.id)
+      if (at >= 0) return { seq: at + 1 }
+      entries.push(structuredClone(entry))
+      return { seq: entries.length }
+    },
+    put: async (_module, actor, input) => {
+      write()
+      if (input.bytes.byteLength === 0) throw new Error('refusing to archive an empty document')
+      const same = documents.find((d) => d.status === 'active' && sha(d.bytes) === sha(input.bytes))
+      if (same) return { documentId: same.id, number: same.number, existing: true, ref: same.ref }
+      const d: MemoryBooksDocument = { ...input, id: crypto.randomUUID(), number: `A-2026-${String(documents.length + 1).padStart(6, '0')}`, actor, status: 'active', amendments: [], voidReason: null }
+      documents.push(d)
+      return { documentId: d.id, number: d.number, existing: false, ref: input.ref }
+    },
+    amend: async (_module, actor, documentId, metadata, reason) => {
+      write()
+      const d = find(documentId)
+      if (d.status === 'active') d.amendments.push({ actor, reason, metadata })
+    },
+    void: async (_module, _actor, documentId, reason) => {
+      write()
+      const d = find(documentId)
+      if (d.status === 'voided') return
+      d.status = 'voided'
+      d.voidReason = reason
+    },
+    read: async (_module, documentId) => {
+      const d = documents.find((x) => x.id === documentId)
+      return d ? { bytes: d.bytes, mime: d.mime, filename: d.filename } : null
+    },
+  }
+}
