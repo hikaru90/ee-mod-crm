@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Dialog, ErrorNotice, Input, Label, Textarea } from 'eigen-sdk/official/ui'
+  import { Button, Dialog, ErrorNotice, Input, Label, NativeSelect, Textarea } from 'eigen-sdk/official/ui'
   import { post, shownOf, type Shown } from '../ui/client'
   import { m } from '../ui/words'
   import type { ListWire, ObjectWire } from '../ui/wire'
@@ -66,9 +66,9 @@
       </div>
       <div class="flex flex-col gap-1.5">
         <Label for="crm-list-object">{m.crm_list_object()}</Label>
-        <select id="crm-list-object" value={target} onchange={(e) => (over = e.currentTarget.value)} class="h-8 rounded-md border border-input bg-background px-2 text-sm" data-testid="crm-list-object">
+        <NativeSelect containerClass="w-full" id="crm-list-object" value={target} onchange={(e) => (over = e.currentTarget.value)} data-testid="crm-list-object">
           {#each objects as o (o.id)}<option value={o.slug}>{o.plural}</option>{/each}
-        </select>
+        </NativeSelect>
       </div>
       <div class="flex flex-col gap-1.5">
         <Label for="crm-list-stages">{m.crm_list_stages()}</Label>
@@ -77,10 +77,10 @@
       </div>
       <div class="flex flex-col gap-1.5">
         <Label for="crm-list-visibility">{m.crm_list_visibility()}</Label>
-        <select id="crm-list-visibility" bind:value={visibility} class="h-8 rounded-md border border-input bg-background px-2 text-sm">
+        <NativeSelect containerClass="w-full" id="crm-list-visibility" bind:value={visibility}>
           <option value="team">{m.crm_list_team()}</option>
           <option value="private">{m.crm_list_private_option()}</option>
-        </select>
+        </NativeSelect>
       </div>
       {#if shown}<ErrorNotice class="text-xs" error={shown.error} agent={shown.agent} attempted={shown.attempted} />{/if}
       <Dialog.Footer>

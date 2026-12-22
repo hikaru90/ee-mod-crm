@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Dialog, ErrorNotice, Label } from 'eigen-sdk/official/ui'
+  import { Button, Checkbox, Dialog, ErrorNotice, Input, Label, NativeSelect } from 'eigen-sdk/official/ui'
   import { columnCount, parseCsv, type CsvSeparator } from '../csv'
   import { post, shownOf, type Shown } from '../ui/client'
   import { m } from '../ui/words'
@@ -119,7 +119,6 @@
   }
 
   const anyMapped = $derived(mapping.some((x) => x !== null))
-  const select = 'h-8 rounded-md border border-input bg-background px-2 text-sm'
 </script>
 
 <Dialog.Root bind:open onOpenChange={(o) => !o && reset()}>
@@ -133,18 +132,18 @@
       <div class="flex flex-wrap items-end gap-3">
         <div class="flex flex-col gap-1.5">
           <Label for="crm-import-file">{m.crm_import_file()}</Label>
-          <input id="crm-import-file" type="file" accept=".csv,text/csv" class="text-sm" onchange={pick} data-testid="crm-import-file" />
+          <Input id="crm-import-file" type="file" accept=".csv,text/csv" onchange={pick} data-testid="crm-import-file" />
         </div>
         <div class="flex flex-col gap-1.5">
           <Label for="crm-import-sep">{m.crm_import_separator()}</Label>
-          <select id="crm-import-sep" class={select} value={separator} onchange={(e) => setSeparator(e.currentTarget.value as CsvSeparator)}>
+          <NativeSelect id="crm-import-sep" value={separator} onchange={(e) => setSeparator(e.currentTarget.value as CsvSeparator)}>
             {#each SEPARATORS as s (s.value)}<option value={s.value}>{s.label()}</option>{/each}
-          </select>
+          </NativeSelect>
         </div>
-        <label class="flex h-8 items-center gap-2 text-sm">
-          <input type="checkbox" class="size-4" checked={headerRow} onchange={(e) => ((headerRow = e.currentTarget.checked), (checked = null))} />
-          {m.crm_import_header_row()}
-        </label>
+        <div class="flex h-8 items-center gap-2">
+          <Checkbox id="crm-import-header" checked={headerRow} onCheckedChange={(on) => ((headerRow = on), (checked = null))} />
+          <Label for="crm-import-header">{m.crm_import_header_row()}</Label>
+        </div>
       </div>
 
       {#if parsed.error}
@@ -162,10 +161,10 @@
                   <td class="max-w-[12rem] truncate px-3 py-1.5">{h}</td>
                   <td class="max-w-[14rem] truncate px-3 py-1.5 text-muted-foreground">{sample?.[i] ?? ''}</td>
                   <td class="px-3 py-1.5">
-                    <select class={select} value={mapping[i] ?? ''} onchange={(e) => map(i, e.currentTarget.value)} aria-label={m.crm_import_field_for({ column: h })} data-testid="crm-import-map">
+                    <NativeSelect value={mapping[i] ?? ''} onchange={(e) => map(i, e.currentTarget.value)} aria-label={m.crm_import_field_for({ column: h })} data-testid="crm-import-map">
                       <option value="">{m.crm_import_skip()}</option>
                       {#each writable as a (a.id)}<option value={a.slug}>{a.title}</option>{/each}
-                    </select>
+                    </NativeSelect>
                   </td>
                 </tr>
               {/each}
@@ -173,10 +172,10 @@
           </table>
         </div>
         {#if list}
-          <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" class="size-4" checked={intoList} onchange={(e) => ((intoList = e.currentTarget.checked), (checked = null))} />
-            {m.crm_import_into_list({ list: list.title })}
-          </label>
+          <div class="flex items-center gap-2">
+            <Checkbox id="crm-import-into-list" checked={intoList} onCheckedChange={(on) => ((intoList = on), (checked = null))} />
+            <Label for="crm-import-into-list">{m.crm_import_into_list({ list: list.title })}</Label>
+          </div>
         {/if}
       {/if}
 

@@ -3,7 +3,7 @@
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
-  import { Button, docTitle, enhance, ErrorNotice, Input, Label, PageFrame, PageHeader, RECORD_COLORS, RECORD_TONE, resolve, Textarea, type PageProps, Heading, PillTabs } from 'eigen-sdk/official/ui'
+  import { Button, Checkbox, docTitle, enhance, ErrorNotice, Input, Label, NativeSelect, PageFrame, PageHeader, RECORD_COLORS, RECORD_TONE, resolve, Textarea, type PageProps, Heading, PillTabs } from 'eigen-sdk/official/ui'
   import PlanGate from '../../../../components/plan-gate.svelte'
   import { toneOf } from '../../../../ui/mapper'
   import { m } from '../../../../ui/words'
@@ -63,7 +63,8 @@
   }
   const hasOptions = (a: AttributeWire) => a.type === 'select' || a.type === 'status'
   const backHref = $derived(crm ? `${resolve('/m/crm')}?${crm.list ? `list=${encodeURIComponent(crm.list.slug)}` : `object=${encodeURIComponent(crm.object.slug)}`}` : resolve('/m/crm'))
-  const field = 'h-8 rounded-md border border-input bg-background px-2 text-sm'
+  /** Counts the add form's resets (SvelteKit resets it after a field was added): its ticks start empty again. */
+  let formResets = $state(0)
 </script>
 
 <svelte:head><title>{docTitle(m.crm_fields_title())}</title></svelte:head>
@@ -115,7 +116,10 @@
                 <Label for={`title-${a.id}`} class="text-xs">{m.crm_field_title()}</Label>
                 <Input id={`title-${a.id}`} name="title" value={a.title} required maxlength={100} dictation={false} class="h-8 w-56" />
               </div>
-              <label class="flex h-8 items-center gap-2 text-sm"><input type="checkbox" name="required" class="size-4" checked={a.required} />{m.crm_field_required()}</label>
+              <div class="flex h-8 items-center gap-2">
+                <Checkbox id={`required-${a.id}`} name="required" checked={a.required} />
+                <Label for={`required-${a.id}`}>{m.crm_field_required()}</Label>
+              </div>
               <Button type="submit" variant="outline">{m.crm_save()}</Button>
             </form>
             {#if !a.locked}
@@ -142,9 +146,9 @@
                         <input type="hidden" name="op" value="optionUpdate" />
                         <input type="hidden" name="optionId" value={o.id} />
                         <Input name="optionTitle" value={o.title} required maxlength={100} dictation={false} class="h-7 w-44" aria-label={m.crm_option_title()} />
-                        <select name="color" class={field} value={toneOf(o.color)} aria-label={m.crm_option_color()}>
+                        <NativeSelect name="color" size="xs" value={toneOf(o.color)} aria-label={m.crm_option_color()}>
                           {#each RECORD_COLORS as c (c)}<option value={c}>{colorLabel(c)}</option>{/each}
-                        </select>
+                        </NativeSelect>
                         <Button type="submit" size="xs" variant="outline">{m.crm_save()}</Button>
                       </form>
                       {#each [{ other: prev, up: true }, { other: next, up: false }] as move (move.up)}
@@ -182,9 +186,9 @@
                   <input type="hidden" name="attributeId" value={a.id} />
                   <input type="hidden" name="op" value="optionAdd" />
                   <Input name="optionTitle" required maxlength={100} dictation={false} class="h-7 w-44" placeholder={a.type === 'status' ? m.crm_stage_new() : m.crm_option_new()} aria-label={m.crm_option_title()} />
-                  <select name="color" class={field} aria-label={m.crm_option_color()}>
+                  <NativeSelect name="color" size="xs" aria-label={m.crm_option_color()}>
                     {#each RECORD_COLORS as c (c)}<option value={c}>{colorLabel(c)}</option>{/each}
-                  </select>
+                  </NativeSelect>
                   <Button type="submit" size="xs" variant="outline" data-testid="crm-option-add">{m.crm_add()}</Button>
                 </form>
               {/if}
@@ -199,7 +203,7 @@
     {#if crm.canChange}
       <section class="mt-8 max-w-3xl rounded-xl border border-border p-4" data-testid="crm-field-new">
         <Heading level={3} as="h2">{m.crm_field_new()}</Heading>
-        <form method="post" action="?/attributeCreate" use:enhance class="mt-3 flex flex-col gap-3">
+        <form method="post" action="?/attributeCreate" use:enhance onreset={() => (formResets += 1)} class="mt-3 flex flex-col gap-3">
           {#if crm.list}<input type="hidden" name="list" value={crm.list.slug} />{:else}<input type="hidden" name="object" value={crm.object.slug} />{/if}
           <div class="flex flex-wrap gap-3">
             <div class="flex flex-col gap-1">
@@ -208,20 +212,22 @@
             </div>
             <div class="flex flex-col gap-1">
               <Label for="new-type" class="text-xs">{m.crm_field_type()}</Label>
-              <select id="new-type" name="type" class={field} bind:value={type} data-testid="crm-field-new-type">
+              <NativeSelect id="new-type" name="type" bind:value={type} data-testid="crm-field-new-type">
                 {#each TYPES.filter((t) => !crm.list || t !== 'relation') as t (t)}<option value={t}>{typeLabel(t)}</option>{/each}
-              </select>
+              </NativeSelect>
             </div>
           </div>
-          <div class="flex flex-wrap gap-4 text-sm">
-            {#if ['select', 'member', 'email', 'phone', 'url', 'domain'].includes(type)}
-              <label class="flex items-center gap-2"><input type="checkbox" name="multi" class="size-4" />{m.crm_field_several()}</label>
-            {/if}
-            {#if !crm.list && ['text', 'number', 'email', 'phone', 'url', 'domain'].includes(type)}
-              <label class="flex items-center gap-2"><input type="checkbox" name="unique" class="size-4" />{m.crm_field_unique()}</label>
-            {/if}
-            <label class="flex items-center gap-2"><input type="checkbox" name="required" class="size-4" />{m.crm_field_required()}</label>
-          </div>
+          {#key formResets}
+            <div class="flex flex-wrap items-center gap-4">
+              {#if ['select', 'member', 'email', 'phone', 'url', 'domain'].includes(type)}
+                <div class="flex items-center gap-2"><Checkbox id="new-multi" name="multi" /><Label for="new-multi">{m.crm_field_several()}</Label></div>
+              {/if}
+              {#if !crm.list && ['text', 'number', 'email', 'phone', 'url', 'domain'].includes(type)}
+                <div class="flex items-center gap-2"><Checkbox id="new-unique" name="unique" /><Label for="new-unique">{m.crm_field_unique()}</Label></div>
+              {/if}
+              <div class="flex items-center gap-2"><Checkbox id="new-required" name="required" /><Label for="new-required">{m.crm_field_required()}</Label></div>
+            </div>
+          {/key}
           {#if type === 'select' || type === 'status'}
             <div class="flex flex-col gap-1">
               <Label for="new-options" class="text-xs">{type === 'status' ? m.crm_field_stages() : m.crm_field_options()}</Label>
@@ -237,9 +243,9 @@
             <div class="flex flex-wrap gap-3">
               <div class="flex flex-col gap-1">
                 <Label for="new-rel-object" class="text-xs">{m.crm_field_relation_object()}</Label>
-                <select id="new-rel-object" name="relationObject" class={field}>
+                <NativeSelect id="new-rel-object" name="relationObject">
                   {#each crm.objects as o (o.id)}<option value={o.slug}>{o.plural}</option>{/each}
-                </select>
+                </NativeSelect>
               </div>
               <div class="flex flex-col gap-1">
                 <Label for="new-rel-inverse" class="text-xs">{m.crm_field_relation_inverse()}</Label>
@@ -247,12 +253,12 @@
               </div>
               <div class="flex flex-col gap-1">
                 <Label for="new-rel-card" class="text-xs">{m.crm_field_relation_cardinality()}</Label>
-                <select id="new-rel-card" name="cardinality" class={field}>
+                <NativeSelect id="new-rel-card" name="cardinality">
                   <option value="many_to_one">{m.crm_card_many_to_one()}</option>
                   <option value="one_to_many">{m.crm_card_one_to_many()}</option>
                   <option value="one_to_one">{m.crm_card_one_to_one()}</option>
                   <option value="many_to_many">{m.crm_card_many_to_many()}</option>
-                </select>
+                </NativeSelect>
               </div>
             </div>
           {/if}

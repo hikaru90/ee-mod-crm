@@ -19,10 +19,11 @@ const FAMILY_NAMES: Readonly<Record<string, string>> = {
   qwen: 'Qwen',
 }
 
-export function modelFamily(modelId: string): string {
+/** Null when the id names no maker: a company's own provider may call its models anything (`gpt-5`). */
+export function modelFamily(modelId: string): string | null {
   const id = modelId.trim().replace(/^~/, '')
   const slash = id.indexOf('/')
-  if (slash <= 0) throw new Error(`model id "${modelId}" has no provider namespace (expected maker/model)`)
+  if (slash <= 0) return null
   const ns = id.slice(0, slash)
   return FAMILY_NAMES[ns] ?? ns
 }
@@ -34,7 +35,7 @@ export function modelName(modelId: string): string {
 }
 
 /** A chat model a co-worker may run on (the pool's chat slot), with its family. */
-export type ChatModelOption = { id: string; family: string; name: string; note: string; recommended: boolean }
+export type ChatModelOption = { id: string; family: string | null; name: string; note: string; recommended: boolean }
 
 export function chatModelOption(m: { id: string; note: string; recommended?: boolean }): ChatModelOption {
   return { id: m.id, family: modelFamily(m.id), name: modelName(m.id), note: m.note, recommended: m.recommended === true }

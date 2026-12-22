@@ -2,7 +2,7 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- links are built with resolve() plus the path */
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
-  import { Button, docTitle, enhance, ErrorNotice, PageFrame, PageHeader, resolve, uiLocale, type PageProps, Heading } from 'eigen-sdk/official/ui'
+  import { Button, Checkbox, docTitle, enhance, ErrorNotice, Label, PageFrame, PageHeader, resolve, uiLocale, type PageProps, Heading } from 'eigen-sdk/official/ui'
   import PlanGate from '../../../../components/plan-gate.svelte'
   import { m } from '../../../../ui/words'
   import type { SyncSourceWire } from '../../../../ui/wire'
@@ -43,9 +43,10 @@
     <form method="post" action="?/syncSet" use:enhance class="mt-3 flex flex-wrap items-center gap-3" data-testid="crm-sync-set">
       <input type="hidden" name="source" value={source} />
       {#if listId !== null}<input type="hidden" name="listId" value={listId} />{/if}
-      <label class="flex items-center gap-2 text-sm" title={m.crm_sync_keep_help()}>
-        <input type="checkbox" name="keepSyncing" class="size-4" checked={s.keepSyncing} />{m.crm_sync_keep()}
-      </label>
+      <div class="flex items-center gap-2" title={m.crm_sync_keep_help()}>
+        <Checkbox id={`crm-sync-keep-${listId ?? source}`} name="keepSyncing" checked={s.keepSyncing} />
+        <Label for={`crm-sync-keep-${listId ?? source}`}>{m.crm_sync_keep()}</Label>
+      </div>
       {#if s.on}
         <Button type="submit" name="on" value="true" variant="outline">{m.crm_save()}</Button>
         <Button type="submit" name="on" value="false" variant="ghost" data-testid="crm-sync-off">{m.crm_sync_turn_off()}</Button>

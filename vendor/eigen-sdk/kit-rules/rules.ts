@@ -7,6 +7,7 @@
 export type KitHit = { file: string; line: number; rule: KitRule; message: string; snippet: string }
 export type KitRule =
   | 'hand-built-control'
+  | 'hand-built-field'
   | 'kit-override'
   | 'raw-heading'
   | 'off-scale-text'
@@ -19,6 +20,8 @@ export type KitRule =
 export const KIT_RULES: Record<KitRule, string> = {
   'hand-built-control':
     'a hand-styled <button>/<a>: use Button (an action), Item (a row), Badge (a chip), PillTabs (a switch), DropdownMenu/Command items (a menu entry)',
+  'hand-built-field':
+    'a raw <input>/<textarea>/<select>: use Input, Textarea, NativeSelect (or Select), Checkbox, Switch, RadioGroup, SearchField; an editing canvas\'s own cell or caret field says so with `data-canvas-field`',
   'kit-override':
     'a size, padding, height or text class on a kit component: pick its `size`/`variant` (Button default|xs|icon|icon-xs, Avatar sm|default|lg|xl), never a class',
   'raw-heading': 'a raw <h1>–<h6>: use Heading (level 1 page, 2 section, 3 card/panel/dialog) — PageTitle/SectionHeader render 1 and 2',
@@ -50,6 +53,10 @@ const TRACK_PAD = /^(?:[a-z0-9-]+:)*p-(0\.5|1)$/
  * between views (a spreadsheet's sheet tabs under the grid) is a kit part too: it lives in the app's
  * lib/components/ui/ — the one exemption every kit rule shares; there is no per-line ignore.
  */
+/** Inputs that are no visible field, or that the kit has no part for (a colour well, a slider). */
+const NO_FIELD = /^(hidden|file|color|range|submit|image)$/
+/** Out of sight: the native input behind a styled label or a drop zone. */
+const UNSEEN = /\sclass="(?:[^"{]*\s)?(?:sr-only|hidden|opacity-0)(?=[\s"])/
 const KIT_PARTS = /(^|\/)lib\/components\/ui\//
 const TAB_HOME = /(^|\/)lib\/components\/page\/pill-tabs\.svelte$/
 
@@ -82,6 +89,42 @@ function lucideNames(src: string): Set<string> {
   return names
 }
 
+/** Every opening tag of the markup, attributes included: braces nest to any depth (a handler's body, a template string). */
+function* openTags(markup: string): Generator<{ index: number; name: string; tag: string }> {
+  const start = /<([A-Za-z][\w.]*)(?=[\s/>])/g
+  for (let m = start.exec(markup); m; m = start.exec(markup)) {
+    let i = start.lastIndex
+    let depth = 0
+    let quote = ''
+    for (; i < markup.length; i++) {
+      const c = markup[i]
+      if (quote) {
+        // Inside braces a backslash escapes; an attribute's own quotes end at the next one, unless it holds {code}.
+        if (c === '\\' && depth > 0) i++
+        else if (c === quote) quote = ''
+        else if (depth === 0 && c === '{') i = skipBraces(markup, i)
+      } else if (c === '"' || c === "'" || (c === '`' && depth > 0)) quote = c
+      else if (c === '{') depth++
+      else if (c === '}') depth--
+      else if (c === '>' && depth === 0) break
+    }
+    if (i >= markup.length) continue
+    yield { index: m.index, name: m[1], tag: markup.slice(m.index, i + 1) }
+    // Snippets and tags inside an attribute's code are not markup of their own; go on after this tag.
+    start.lastIndex = i + 1
+  }
+}
+
+/** The index of the `}` that closes the `{` at `from`. */
+function skipBraces(markup: string, from: number): number {
+  let depth = 0
+  for (let i = from; i < markup.length; i++) {
+    if (markup[i] === '{') depth++
+    else if (markup[i] === '}' && --depth === 0) return i
+  }
+  return markup.length
+}
+
 /** Every kit-rule hit in one .svelte file's source. */
 export function kitHits(file: string, src: string): KitHit[] {
   const hits: KitHit[] = []
@@ -92,9 +135,8 @@ export function kitHits(file: string, src: string): KitHit[] {
   const icons = lucideNames(src)
   const hit = (index: number, rule: KitRule, tag: string, detail = '') =>
     hits.push({ file, line: lineOf(markup, index), rule, message: KIT_RULES[rule] + (detail ? ` (${detail})` : ''), snippet: tag.replace(/\s+/g, ' ').slice(0, 140) })
-  for (const m of markup.matchAll(/<([A-Za-z][\w.]*)\b(?:[^>"'{]|"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})*>/g)) {
-    const tag = m[0]
-    const name = m[1]
+  for (const m of openTags(markup)) {
+    const { tag, name } = m
     const cls = classesOf(tag)
     if (/^h[1-6]$/.test(name)) hit(m.index, 'raw-heading', tag)
     if (KIT_TAGS.test(name)) {
@@ -110,10 +152,15 @@ export function kitHits(file: string, src: string): KitHit[] {
       if (bad.length) hit(m.index, 'icon-size', tag, bad.join(' '))
     } else if (name === 'button' || name === 'a') {
       // A canvas item drawn at a computed position (a calendar event block, a marker: `absolute` + an inline
-      // position style) is not a control in the flow; the kit has no part for it and needs none.
-      const onCanvas = cls.includes('absolute') && /\sstyle=/.test(tag)
+      // position style) is not a control in the flow; the kit has no part for it and needs none. A control in the
+      // canvas's own margin (a grid's outline steps, its sheet tabs, a colour swatch) says so: `data-canvas-control`.
+      const onCanvas = (cls.includes('absolute') && /\sstyle=/.test(tag)) || /\sdata-canvas-control[\s=/>]/.test(tag)
       if (!onCanvas && cls.some((c) => BOX.test(c)) && cls.some((c) => ROUND.test(c)) && cls.some((c) => LOOK.test(c) || /hover:bg-/.test(c)))
         hit(m.index, 'hand-built-control', tag)
+    }
+    if (/^(input|textarea|select)$/.test(name) && !/\sdata-canvas-field[\s=/>]/.test(tag) && !UNSEEN.test(tag)) {
+      const type = /\stype="([^"]*)"/.exec(tag)?.[1] ?? 'text'
+      if (name !== 'input' || !NO_FIELD.test(type)) hit(m.index, 'hand-built-field', tag)
     }
     // A tab bar drawn by hand: a plain element that says it is a tablist, or the PillTabs track look
     // (rounded-full + bg-muted + p-0.5/p-1 together; an avatar, dot or meter has no track padding).

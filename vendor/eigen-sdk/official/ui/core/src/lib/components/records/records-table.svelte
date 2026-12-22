@@ -8,6 +8,7 @@
   import { tick, type Snippet } from 'svelte'
   import { Button } from '../ui/button'
   import * as Popover from '../ui/popover'
+  import { Checkbox } from '../ui/checkbox'
   import UserAvatar from '../user-avatar.svelte'
   import { m } from '../../paraglide/messages.js'
   import { cn } from '../../utils.js'
@@ -367,12 +368,10 @@
             class="sticky top-0 left-0 z-30 h-8 border-r border-b border-border bg-card px-2 text-left text-xs font-medium text-muted-foreground"
           >
             <div class="flex items-center gap-2">
-              <input
-                type="checkbox"
-                class="size-3.5 accent-[var(--primary)]"
-                checked={allSelected}
-                indeterminate={someSelected}
-                onchange={toggleAll}
+              <Checkbox
+                class="after:inset-0"
+                bind:checked={() => allSelected, () => toggleAll()}
+                bind:indeterminate={() => someSelected, () => {}}
                 aria-label={m.records_select_all()}
                 data-testid="records-select-all"
               />
@@ -464,14 +463,9 @@
               onclick={() => (at = { row: r, col: 0 })}
             >
               <div class="flex min-w-0 items-center gap-2">
-                <input
-                  type="checkbox"
-                  class={[
-                    'size-3.5 shrink-0 accent-[var(--primary)]',
-                    isSelected || selected.length ? '' : 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100',
-                  ]}
-                  checked={isSelected}
-                  onchange={() => toggleRow(row.id)}
+                <Checkbox
+                  class={isSelected || selected.length ? '' : 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100'}
+                  bind:checked={() => isSelected, () => toggleRow(row.id)}
                   onclick={(e) => e.stopPropagation()}
                   aria-label={m.records_select_row({ title: row.title })}
                   data-testid="records-select-row"

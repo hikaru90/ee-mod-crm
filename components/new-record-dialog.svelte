@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Dialog, ErrorNotice, Input, Label } from 'eigen-sdk/official/ui'
+  import { Button, Checkbox, Dialog, ErrorNotice, Input, Label, NativeSelect } from 'eigen-sdk/official/ui'
   import { splitList } from '../ui/mapper'
   import { shownOf, type Shown } from '../ui/client'
   import { m } from '../ui/words'
@@ -74,8 +74,6 @@
       busy = false
     }
   }
-
-  const select = 'h-8 rounded-md border border-input bg-background px-2 text-sm'
 </script>
 
 <Dialog.Root bind:open onOpenChange={(o) => !o && reset()}>
@@ -91,17 +89,17 @@
         <div class="flex flex-col gap-1.5" data-testid="crm-new-field" data-attribute={a.slug}>
           <Label for={id}>{a.title}{a.required ? ' *' : ''}</Label>
           {#if a.type === 'select' || a.type === 'status'}
-            <select {id} class={select} value={String(v)} required={a.required} onchange={(e) => set(a, e.currentTarget.value)}>
+            <NativeSelect {id} containerClass="w-full" value={String(v)} required={a.required} onchange={(e) => set(a, e.currentTarget.value)}>
               <option value="">{m.crm_choose()}</option>
               {#each a.options.filter((o) => !o.archived) as o (o.id)}<option value={o.id}>{o.title}</option>{/each}
-            </select>
+            </NativeSelect>
           {:else if a.type === 'member'}
-            <select {id} class={select} value={String(v)} required={a.required} onchange={(e) => set(a, e.currentTarget.value)}>
+            <NativeSelect {id} containerClass="w-full" value={String(v)} required={a.required} onchange={(e) => set(a, e.currentTarget.value)}>
               <option value="">{m.crm_choose()}</option>
               {#each members as mem (mem.id)}<option value={mem.id}>{mem.name}</option>{/each}
-            </select>
+            </NativeSelect>
           {:else if a.type === 'checkbox'}
-            <input {id} type="checkbox" class="size-4" checked={v === true} onchange={(e) => set(a, e.currentTarget.checked)} />
+            <Checkbox {id} checked={v === true} onCheckedChange={(on) => set(a, on)} />
           {:else}
             <Input
               {id}

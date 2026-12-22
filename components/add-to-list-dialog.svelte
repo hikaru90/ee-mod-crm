@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Dialog, ErrorNotice, Label } from 'eigen-sdk/official/ui'
+  import { Button, Dialog, ErrorNotice, Label, NativeSelect } from 'eigen-sdk/official/ui'
   import { post, shownOf, type Shown } from '../ui/client'
   import { m } from '../ui/words'
   import type { ListWire } from '../ui/wire'
@@ -56,9 +56,9 @@
       <form class="mt-2 flex flex-col gap-3" onsubmit={add}>
         <div class="flex flex-col gap-1.5">
           <Label for="crm-add-list">{m.crm_list()}</Label>
-          <select id="crm-add-list" class="h-8 rounded-md border border-input bg-background px-2 text-sm" value={listId} onchange={(e) => (picked = e.currentTarget.value)} data-testid="crm-add-to-list-pick">
+          <NativeSelect id="crm-add-list" containerClass="w-full" value={listId} onchange={(e) => (picked = e.currentTarget.value)} data-testid="crm-add-to-list-pick">
             {#each lists as l (l.id)}<option value={l.id}>{l.title}</option>{/each}
-          </select>
+          </NativeSelect>
         </div>
         {#if shown}<ErrorNotice class="text-xs" error={shown.error} agent={shown.agent} attempted={shown.attempted} />{/if}
         <Dialog.Footer>

@@ -2,6 +2,8 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import ErrorNotice from '../error-notice.svelte'
   import { Button } from '../ui/button'
+  import { Input } from '../ui/input'
+  import { NativeSelect } from '../ui/native-select'
   import {
     formatEur,
     registryPhone,
@@ -181,8 +183,8 @@
     }
   }
 
-  const inputClass =
-    'focus:border-foreground mt-1 h-10 w-full border-0 border-b border-foreground/25 bg-transparent px-1 text-base text-foreground outline-none disabled:opacity-50'
+  /** The labels are muted; what is typed is not. */
+  const inputClass = 'mt-1 text-foreground'
   const quiet = 'text-muted-foreground'
 </script>
 
@@ -197,7 +199,8 @@
     >
       <label class="flex-1 text-xs text-muted-foreground">
         {m.domains_name_you_want()}
-        <input
+        <Input
+          dictation={false}
           bind:value={query}
           type="text"
           required
@@ -264,23 +267,24 @@
     >
       <label class="text-xs text-muted-foreground">
         {m.domains_first_name()}
-        <input bind:value={firstName} required autocomplete="given-name" class={inputClass} />
+        <Input dictation={false} bind:value={firstName} required autocomplete="given-name" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground">
         {m.domains_last_name()}
-        <input bind:value={lastName} required autocomplete="family-name" class={inputClass} />
+        <Input dictation={false} bind:value={lastName} required autocomplete="family-name" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground sm:col-span-2">
         {m.domains_company()}
-        <input bind:value={organization} required autocomplete="organization" class={inputClass} />
+        <Input dictation={false} bind:value={organization} required autocomplete="organization" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground sm:col-span-2">
         {m.wish_area_email()}
-        <input bind:value={email} type="email" required autocomplete="email" class={inputClass} />
+        <Input dictation={false} bind:value={email} type="email" required autocomplete="email" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground">
         {m.domains_phone_country_code()}
-        <input
+        <Input
+          dictation={false}
           bind:value={callingCode}
           required
           inputmode="tel"
@@ -291,7 +295,8 @@
       </label>
       <label class="text-xs text-muted-foreground">
         {m.domains_phone_number()}
-        <input
+        <Input
+          dictation={false}
           bind:value={phone}
           type="tel"
           required
@@ -302,32 +307,32 @@
       </label>
       <label class="text-xs text-muted-foreground sm:col-span-2">
         {m.domains_street()}
-        <input bind:value={addressLine1} required autocomplete="address-line1" class={inputClass} />
+        <Input dictation={false} bind:value={addressLine1} required autocomplete="address-line1" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground sm:col-span-2">
         {m.domains_address_line2()}
-        <input bind:value={addressLine2} autocomplete="address-line2" class={inputClass} />
+        <Input dictation={false} bind:value={addressLine2} autocomplete="address-line2" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground">
         {m.domains_postal_code()}
-        <input bind:value={postalCode} required autocomplete="postal-code" class={inputClass} />
+        <Input dictation={false} bind:value={postalCode} required autocomplete="postal-code" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground">
         {m.domains_city()}
-        <input bind:value={city} required autocomplete="address-level2" class={inputClass} />
+        <Input dictation={false} bind:value={city} required autocomplete="address-level2" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground">
         {m.domains_country()}
-        <select bind:value={countryCode} required class={inputClass}>
+        <NativeSelect bind:value={countryCode} required containerClass="mt-1 w-full">
           <option value="" disabled>{m.domains_choose_placeholder()}</option>
           {#each COUNTRIES as c (c.code)}
             <option value={c.code}>{c.name}</option>
           {/each}
-        </select>
+        </NativeSelect>
       </label>
       <label class="text-xs text-muted-foreground">
         {m.domains_region()}
-        <input bind:value={region} autocomplete="address-level1" class={inputClass} />
+        <Input dictation={false} bind:value={region} autocomplete="address-level1" class={inputClass} />
       </label>
       <div class="flex items-center justify-between gap-4 sm:col-span-2">
         <Button variant="ghost" class={quiet} onclick={() => (stage = 'search')}

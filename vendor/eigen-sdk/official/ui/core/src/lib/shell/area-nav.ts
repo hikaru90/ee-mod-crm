@@ -69,8 +69,6 @@ export const WEBSITE_TABS: readonly AreaTab[] = [
 ]
 
 export const BRAND_TABS: readonly AreaTab[] = [
-  // The design system view (/brand/system) belongs to Style: its own tab only
-  // sent you back to Style while no style was chosen (Contribute polish).
   // Labels are read in the current locale each time (Paraglide getters), not frozen at import.
   {
     id: 'guideline',
@@ -85,7 +83,6 @@ export const BRAND_TABS: readonly AreaTab[] = [
       return m.brand_tab_style()
     },
     href: '/brand/style' as Pathname,
-    match: ['/brand/system'],
   },
   {
     id: 'material',

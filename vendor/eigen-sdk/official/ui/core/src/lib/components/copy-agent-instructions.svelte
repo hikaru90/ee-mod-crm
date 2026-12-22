@@ -2,6 +2,7 @@
   import Check from '@lucide/svelte/icons/check'
   import Copy from '@lucide/svelte/icons/copy'
   import { Button } from './ui/button'
+  import { Textarea } from './ui/textarea'
   import { agentInstructions, type AgentReport } from '../errors/agent-report'
   import { m } from '../paraglide/messages.js'
   import { cn } from '../utils'
@@ -73,9 +74,10 @@
   <p class="text-xs text-muted-foreground">
     {m.ui_copy_agent_blocked()}
   </p>
-  <textarea
+  <Textarea
     readonly
-    class="h-40 w-full rounded-md border border-border bg-muted/40 p-2 text-left font-mono text-xs"
-    aria-label={m.ui_copy_agent_textarea_label()}>{manual}</textarea
-  >
+    value={manual}
+    class="h-40 font-mono"
+    aria-label={m.ui_copy_agent_textarea_label()}
+  />
 {/if}

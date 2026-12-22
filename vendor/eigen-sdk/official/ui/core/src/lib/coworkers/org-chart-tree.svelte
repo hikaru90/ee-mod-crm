@@ -6,6 +6,7 @@
   import { Button } from '../components/ui/button'
   import { Input } from '../components/ui/input'
   import { Textarea } from '../components/ui/textarea'
+  import { Checkbox } from '../components/ui/checkbox'
   import UserAvatar from '../components/user-avatar.svelte'
   import { m } from '../paraglide/messages.js'
   import ActionFeedback from './action-feedback.svelte'
@@ -186,11 +187,9 @@
               <div class="flex flex-wrap gap-2">
                 {#each managerOptions(people, p.id) as o (o.id)}
                   <label class="flex cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-2.5 py-1.5 text-sm">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       value={o.id}
-                      checked={draftManagers.includes(o.id)}
-                      onchange={() => toggleManager(o.id)}
+                      bind:checked={() => draftManagers.includes(o.id), () => toggleManager(o.id)}
                     />
                     <span>{o.kind === 'coworker' ? m.org_option_coworker({ name: o.name }) : o.name}</span>
                   </label>

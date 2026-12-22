@@ -4,6 +4,7 @@
   import Plus from '@lucide/svelte/icons/plus'
   import X from '@lucide/svelte/icons/x'
   import { Button } from '../ui/button'
+  import { Input } from '../ui/input'
   import { m } from '../../paraglide/messages.js'
   import { moveRow, newRow, type AgendaRow } from './agenda-rows'
 
@@ -16,11 +17,7 @@
    */
   let { rows = $bindable(), dark = false }: { rows: AgendaRow[]; dark?: boolean } = $props()
 
-  const field = $derived(
-    dark
-      ? 'h-8 rounded-md border border-white/15 bg-white/5 px-2 text-sm text-neutral-50 placeholder:text-neutral-500'
-      : 'h-8 rounded-md border border-input bg-background px-2 text-sm',
-  )
+  const field = $derived(dark ? 'border-white/15 bg-white/5 text-neutral-50 placeholder:text-neutral-500' : '')
   const icon = $derived(dark ? 'text-neutral-400 hover:bg-white/10 hover:text-white disabled:opacity-30' : 'text-muted-foreground disabled:opacity-30')
 
   function add() {
@@ -38,15 +35,17 @@
   {#each rows as row, i (row.key)}
     <div class="flex items-center gap-1.5" data-testid="agenda-field-row">
       <span class={['w-4 shrink-0 text-right text-xs tabular-nums', dark ? 'text-neutral-500' : 'text-muted-foreground']}>{i + 1}</span>
-      <input
-        class={[field, 'min-w-0 flex-1']}
+      <Input
+        dictation={false}
+        class={[field, 'flex-1']}
         bind:value={row.title}
         maxlength={200}
         placeholder={m.calls_agenda_point_placeholder()}
         aria-label={m.calls_agenda_point_title({ n: i + 1 })}
         data-testid="agenda-field-title"
       />
-      <input
+      <Input
+        dictation={false}
         class={[field, 'w-16 shrink-0']}
         inputmode="numeric"
         pattern="[0-9]*"

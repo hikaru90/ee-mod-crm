@@ -3,8 +3,8 @@ import { clampChroma, converter, parse } from 'culori'
 /**
  * The brand theme format, an SDK pure helper (plan/phase-module-repos.md, group (b); brand on the SDK):
  * font classes and stacks, WCAG contrast and its enforcement, and the CSS a visual set's tokens become.
- * The Brand module writes visual sets with it; the core applies the active set with the very same code
- * (the whole-app re-skin), reading it through src/lib/brand-theme/{fonts,font-stack,contrast,emitter}.ts,
+ * The Brand module writes visual sets with it; they dress what the company sends out, never the app itself
+ * (owner 2026-12-22). The core reads fonts and contrast through src/lib/brand-theme/{fonts,font-stack,contrast}.ts,
  * which re-export this file — one source, like hostname.ts. Its own entry,
  * `eigen-sdk/official/brand-theme`, because it needs the npm package `culori` (the barrel stays free of it).
  * Moved verbatim from those four core files (2026-12-11); their sections follow in that order.
@@ -715,6 +715,8 @@ import type { OfficialModuleContext } from './module'
 export type ModuleBrandFonts = {
   /** The @font-face rules for these families with their files inlined as data URLs ('' for none). */
   inlineFontFaceCss(families: string[]): Promise<string>
+  /** The @font-face rules with the box's own URLs, for a page that previews the style ('' while a font downloads). */
+  linkedFontFaceCss(families: string[]): Promise<string>
 }
 
 export type WithBrandFonts = { brandFonts: ModuleBrandFonts }

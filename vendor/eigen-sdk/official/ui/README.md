@@ -131,6 +131,13 @@ client; Contacts and Drive tables can follow. All from `$lib/components/records`
 | `rememberedValue`, `oneOf`, `sortStateOf` | `$lib/stores/remembered-view` |
 | `PillTabs`                              | `$lib/components/page/pill-tabs.svelte` |
 
+### Appended (no module keeps its own copy)
+
+| export                                              | core source             |
+| --------------------------------------------------- | ----------------------- |
+| `Card`, `Alert`, `Table`, `Tabs`, `Breadcrumb` (namespaces) | `$lib/components/ui/*` |
+| `NativeSelect` (a form's plain drop-down; children are `<option>`s) | `$lib/components/ui/native-select` |
+
 ## Floating surfaces are glass, and always a shadcn part (owner, 2026-12-21)
 
 Everything that floats over the page is a shadcn-svelte part, never a hand-built absolute div:

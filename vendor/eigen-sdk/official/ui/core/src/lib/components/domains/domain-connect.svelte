@@ -5,6 +5,7 @@
   import ErrorNotice from '../error-notice.svelte'
   import type { ConnectedDomain } from '../../domains/connected'
   import { Button } from '../ui/button'
+  import { Input } from '../ui/input'
   import { shownErrorOf, type ShownError } from '../../errors/agent-report'
   import { m } from '../../paraglide/messages.js'
 
@@ -55,8 +56,8 @@
     }
   }
 
-  const inputClass =
-    'focus:border-foreground mt-1 h-10 w-full border-0 border-b border-foreground/25 bg-transparent px-1 text-base text-foreground outline-none disabled:opacity-50'
+  /** The labels are muted; what is typed is not. */
+  const inputClass = 'mt-1 text-foreground'
 </script>
 
 <div class="w-full text-left" data-testid="domain-connect">
@@ -70,7 +71,8 @@
     >
       <label class="flex-1 text-xs text-muted-foreground">
         {m.domains_your_domain()}
-        <input
+        <Input
+          dictation={false}
           bind:value={name}
           type="text"
           required

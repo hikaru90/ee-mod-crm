@@ -215,6 +215,10 @@ export type CoworkerModels = {
   chatModels(): Array<{ id: string; note: string; recommended: boolean }>
   /** Null when `model` is a chat model of the pool, else the pool's refusal sentence (which models it holds). */
   notInChatPool(model: string): string | null
+  /** The chat models a co-worker may run on here: on the company's own key every chat model of its provider. */
+  coworkerChatModels(): Promise<Array<{ id: string; note: string; recommended: boolean }>>
+  /** Null when a co-worker may run on `model` here, else why not (own key: any model of the provider). */
+  refuseCoworkerChatModel(model: string): Promise<string | null>
   /**
    * The pool's recommended chat model on `provider`: Opper, or a company's own endpoint.
    * `openrouter` is the old name of `endpoint` and still answers the same (OpenRouter itself is never called).

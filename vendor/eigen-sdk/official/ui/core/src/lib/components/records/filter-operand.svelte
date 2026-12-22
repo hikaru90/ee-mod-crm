@@ -1,11 +1,11 @@
 <script lang="ts">
   import { Button } from '../ui/button'
   import * as Popover from '../ui/popover'
+  import { Input } from '../ui/input'
   import { m } from '../../paraglide/messages.js'
   import OptionPicker from './editors/option-picker.svelte'
   import type { PickerOption } from './types'
   import { TONE } from './format'
-  import { FIELD } from './styles'
   import type { FilterClause, FilterValue, RecordAttribute, Ref, SearchMembers, SearchRecords } from './types'
   import { operandKind } from './view'
 
@@ -63,16 +63,17 @@
 </script>
 
 {#if kind === 'text'}
-  <input
-    class={FIELD}
+  <Input
+    dictation={false}
     value={typeof clause.value === 'string' ? clause.value : ''}
     oninput={(e) => onchange(e.currentTarget.value)}
     aria-label={m.records_filter_value({ attribute: attribute.title })}
     data-testid="records-filter-value"
   />
 {:else if kind === 'number'}
-  <input
-    class="{FIELD} text-right tabular-nums"
+  <Input
+    dictation={false}
+    class="text-right tabular-nums"
     inputmode="decimal"
     value={numberText}
     oninput={(e) => {
@@ -83,8 +84,8 @@
     data-testid="records-filter-value"
   />
 {:else if kind === 'date'}
-  <input
-    class={FIELD}
+  <Input
+    dictation={false}
     type="date"
     value={typeof clause.value === 'string' ? clause.value : ''}
     oninput={(e) => onchange(e.currentTarget.value)}
@@ -92,7 +93,7 @@
     data-testid="records-filter-value"
   />
 {:else if kind === 'options'}
-  <div class="flex flex-wrap gap-1" role="group" aria-label={m.records_filter_value({ attribute: attribute.title })}>
+  <div class="flex min-h-8 flex-wrap items-center gap-1" role="group" aria-label={m.records_filter_value({ attribute: attribute.title })}>
     {#each choices as choice (choice.id)}
       <Button
         variant={ids.includes(choice.id) ? 'secondary' : 'ghost'}
@@ -109,8 +110,12 @@
   </div>
 {:else if kind === 'refs' && search}
   <Popover.Root bind:open={picking}>
-    <Popover.Trigger class="{FIELD} flex items-center text-left" data-testid="records-filter-refs">
-      <span class={['truncate', refs.length ? '' : 'text-muted-foreground']}>{refs.length ? refs.map((r) => r.title).join(', ') : m.records_choose()}</span>
+    <Popover.Trigger data-testid="records-filter-refs">
+      {#snippet child({ props })}
+        <Button {...props} variant="outline" class="w-full justify-start font-normal">
+          <span class={['truncate', refs.length ? '' : 'text-muted-foreground']}>{refs.length ? refs.map((r) => r.title).join(', ') : m.records_choose()}</span>
+        </Button>
+      {/snippet}
     </Popover.Trigger>
     <Popover.Content align="start" class="w-auto gap-0 p-0">
       <OptionPicker

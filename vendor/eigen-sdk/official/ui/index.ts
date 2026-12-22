@@ -130,8 +130,7 @@ export { goto } from '$app/navigation'
 // ── appended (brand on the SDK) ──────────────────────────────────────────────────────────────────
 // The checkbox and the dialog (Material, Social uploads, the design system view), the class helper and
 // its prop types, dictation into a field, and the Company area's header with Brand's tabs (the area nav
-// is the core's shell: Brand's tab list and labels stay there). Showcase-only components (alert, badge,
-// breadcrumb, card, select, switch, table, tabs) are Brand's own copies, not here (bounded vendoring).
+// is the core's shell: Brand's tab list and labels stay there).
 export { Checkbox } from './core/src/lib/components/ui/checkbox'
 export { dialogSurfaceClass } from './core/src/lib/components/ui/dialog/dialog-surface'
 export { cn, type WithElementRef, type WithoutChild, type WithoutChildren, type WithoutChildrenOrChild } from './core/src/lib/utils.js'
@@ -347,3 +346,11 @@ export * as Kbd from './core/src/lib/components/ui/kbd'
 export { Spinner } from './core/src/lib/components/ui/spinner'
 /** One of N with radio semantics (a form choice); a view switch is PillTabs (role radiogroup when it is a choice). */
 export * as RadioGroup from './core/src/lib/components/ui/radio-group'
+// ── appended (Website and Brand drop their own copies, 2026-12-22): the parts they had copied ─────
+export * as Card from './core/src/lib/components/ui/card'
+export * as Alert from './core/src/lib/components/ui/alert'
+export * as Table from './core/src/lib/components/ui/table'
+export * as Tabs from './core/src/lib/components/ui/tabs'
+export * as Breadcrumb from './core/src/lib/components/ui/breadcrumb'
+/** The browser's own <select> in the kit's look: a form's plain drop-down (Select for rich options). */
+export { NativeSelect } from './core/src/lib/components/ui/native-select'

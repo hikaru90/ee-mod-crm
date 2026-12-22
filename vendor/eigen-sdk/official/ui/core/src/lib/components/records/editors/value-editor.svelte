@@ -1,5 +1,8 @@
 <script lang="ts">
   import { Button } from '../../ui/button'
+  import { Checkbox } from '../../ui/checkbox'
+  import { Input } from '../../ui/input'
+  import { Textarea } from '../../ui/textarea'
   import { m } from '../../../paraglide/messages.js'
   import type { RecordAttribute, RecordValue, Ref, SearchMembers, SearchRecords } from '../types'
   import OptionPicker from './option-picker.svelte'
@@ -154,11 +157,10 @@
 
 {#if attribute.type === 'checkbox'}
   <label class="flex items-center gap-2 p-2.5 text-sm">
-    <input
-      type="checkbox"
+    <Checkbox
       checked={value === true}
-      onchange={(e) => {
-        oncommit(e.currentTarget.checked)
+      onCheckedChange={(checked) => {
+        oncommit(checked)
         onclose()
       }}
     />
@@ -167,25 +169,22 @@
 {:else if textLike}
   <div class="flex w-72 flex-col gap-1.5 p-1.5" data-testid="records-text-editor">
     {#if attribute.type === 'text' && attribute.config.multiline}
-      <!-- svelte-ignore a11y_autofocus -->
-      <textarea
-        bind:this={field}
-        class="min-h-24 w-full resize-y rounded-md bg-transparent px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      <Textarea
+        bind:ref={() => (field instanceof HTMLTextAreaElement ? field : null), (el) => (field = el)}
+        dictation={false}
+        class="min-h-24 resize-y"
         bind:value={draft}
         {onkeydown}
         {onblur}
         autofocus
         aria-label={attribute.title}
         aria-invalid={invalid}
-      ></textarea>
+      />
     {:else}
-      <!-- svelte-ignore a11y_autofocus -->
-      <input
-        bind:this={field}
-        class={[
-          'h-8 w-full rounded-md bg-transparent px-2 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring',
-          attribute.type === 'number' || attribute.type === 'currency' ? 'text-right tabular-nums' : '',
-        ]}
+      <Input
+        bind:ref={() => (field instanceof HTMLInputElement ? field : null), (el) => (field = el)}
+        dictation={false}
+        class={attribute.type === 'number' || attribute.type === 'currency' ? 'text-right tabular-nums' : ''}
         type={inputType}
         inputmode={attribute.type === 'number' || attribute.type === 'currency' ? 'decimal' : undefined}
         bind:value={draft}

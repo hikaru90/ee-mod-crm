@@ -11,11 +11,14 @@
   import { tick, type Snippet } from 'svelte'
   import { Button } from '../ui/button'
   import * as Popover from '../ui/popover'
+  import { Checkbox } from '../ui/checkbox'
+  import { Input } from '../ui/input'
+  import { NativeSelect } from '../ui/native-select'
   import PillTabs from '../page/pill-tabs.svelte'
   import { m } from '../../paraglide/messages.js'
   import FilterOperand from './filter-operand.svelte'
   import { operatorLabel } from './format'
-  import { FIELD, MENU_ITEM, SELECT, TOOL_BUTTON } from './styles'
+  import { MENU_ITEM, TOOL_BUTTON } from './styles'
   import TypeIcon from './type-icon.svelte'
   import type { FilterClause, FilterOperator, RecordAttribute, SavedView, SearchMembers, SearchRecords, SortClause, ViewKind, ViewState } from './types'
   import { attributeOf, clauseIsComplete, newClause, OPERATORS_BY_TYPE, toggleColumn, viewsDiffer, withOperator } from './view'
@@ -235,19 +238,19 @@
             {#each view.filters as clause, i (`${i}:${clause.attribute}`)}
               {@const attribute = attributeOf(attributes, clause.attribute)}
               <li class="grid grid-cols-[8.5rem_8.5rem_1fr_auto] items-start gap-1.5" data-testid="records-filter-clause">
-                <span class="flex h-7 min-w-0 items-center gap-1.5 text-xs font-medium">
+                <span class="flex h-8 min-w-0 items-center gap-1.5 text-xs font-medium">
                   <TypeIcon type={attribute.type} />
                   <span class="truncate">{attribute.title}</span>
                 </span>
-                <select
-                  class={SELECT}
+                <NativeSelect
+                  containerClass="w-full"
                   value={clause.operator}
                   onchange={(e) => setClause(i, withOperator(attribute, clause, e.currentTarget.value as FilterOperator))}
                   aria-label={m.records_filter_operator({ attribute: attribute.title })}
                   data-testid="records-filter-operator"
                 >
                   {#each OPERATORS_BY_TYPE[attribute.type] as op (op)}<option value={op}>{operatorLabel(op)}</option>{/each}
-                </select>
+                </NativeSelect>
                 <div class="min-w-0">
                   <FilterOperand
                     {attribute}
@@ -273,10 +276,9 @@
           <div class="h-px bg-border" role="separator"></div>
         {/if}
         <div class="flex flex-col gap-1">
-          <input
-            bind:this={filterSearch}
+          <SearchField
+            bind:ref={filterSearch}
             bind:value={filterQuery}
-            class={FIELD}
             placeholder={m.records_add_filter()}
             aria-label={m.records_add_filter()}
             onkeydown={onFilterSearchKey}
@@ -308,8 +310,8 @@
           <ul class="flex flex-col gap-1.5">
             {#each view.sorts as sort, i (`${i}:${sort.attribute}`)}
               <li class="grid grid-cols-[1fr_8rem_auto] items-center gap-1.5" data-testid="records-sort-clause">
-                <select
-                  class={SELECT}
+                <NativeSelect
+                  containerClass="w-full"
                   value={sort.attribute}
                   onchange={(e) => setSort(i, { ...sort, attribute: e.currentTarget.value })}
                   aria-label={m.records_sort_field()}
@@ -317,9 +319,9 @@
                   {#each attributes as a (a.id)}
                     <option value={a.id} disabled={a.id !== sort.attribute && view.sorts.some((s) => s.attribute === a.id)}>{a.title}</option>
                   {/each}
-                </select>
-                <select
-                  class={SELECT}
+                </NativeSelect>
+                <NativeSelect
+                  containerClass="w-full"
                   value={sort.direction}
                   onchange={(e) => setSort(i, { ...sort, direction: e.currentTarget.value === 'desc' ? 'desc' : 'asc' })}
                   aria-label={m.records_sort_direction()}
@@ -327,7 +329,7 @@
                 >
                   <option value="asc">{m.records_ascending()}</option>
                   <option value="desc">{m.records_descending()}</option>
-                </select>
+                </NativeSelect>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -358,21 +360,21 @@
         {#if view.kind === 'board'}
           <label class="flex items-center justify-between gap-2 text-xs">
             <span class="text-muted-foreground">{m.records_group_by()}</span>
-            <select class="{SELECT} w-40" value={view.groupBy ?? ''} onchange={(e) => change({ groupBy: e.currentTarget.value })} data-testid="records-group-by">
+            <NativeSelect containerClass="w-40" value={view.groupBy ?? ''} onchange={(e) => change({ groupBy: e.currentTarget.value })} data-testid="records-group-by">
               {#each statusAttributes as a (a.id)}<option value={a.id}>{a.title}</option>{/each}
-            </select>
+            </NativeSelect>
           </label>
           <label class="flex items-center justify-between gap-2 text-xs">
             <span class="text-muted-foreground">{m.records_sum()}</span>
-            <select
-              class="{SELECT} w-40"
+            <NativeSelect
+              containerClass="w-40"
               value={view.sumAttribute ?? ''}
               onchange={(e) => change({ sumAttribute: e.currentTarget.value || null })}
               data-testid="records-sum"
             >
               <option value="">{m.records_sum_none()}</option>
               {#each sumCandidates as a (a.id)}<option value={a.id}>{a.title}</option>{/each}
-            </select>
+            </NativeSelect>
           </label>
           <p class="text-xs text-muted-foreground">{m.records_card_fields_hint()}</p>
         {/if}
@@ -381,11 +383,8 @@
           {#each fieldList as a (a.id)}
             <li>
               <label class="{MENU_ITEM} cursor-pointer" data-testid="records-field-toggle" data-attribute={a.id}>
-                <input
-                  type="checkbox"
-                  class="size-3.5 accent-[var(--primary)]"
-                  checked={isVisible(a.id)}
-                  onchange={(e) => change({ columns: toggleColumn(view.columns, a.id, e.currentTarget.checked) })}
+                <Checkbox
+                  bind:checked={() => isVisible(a.id), (on) => change({ columns: toggleColumn(view.columns, a.id, on) })}
                 />
                 <TypeIcon type={a.type} />
                 <span class="truncate">{a.title}</span>
@@ -414,11 +413,10 @@
               <form class="flex flex-col gap-2.5" onsubmit={saveAsNew}>
                 <label class="flex flex-col gap-1 text-xs">
                   <span class="text-muted-foreground">{m.records_view_name()}</span>
-                  <!-- svelte-ignore a11y_autofocus -->
-                  <input bind:value={newName} class={FIELD} required autofocus data-testid="records-new-view-name" />
+                  <Input dictation={false} bind:value={newName} required autofocus data-testid="records-new-view-name" />
                 </label>
                 <label class="flex items-center gap-2 text-xs">
-                  <input type="checkbox" class="size-3.5 accent-[var(--primary)]" bind:checked={newShared} data-testid="records-new-view-shared" />
+                  <Checkbox bind:checked={newShared} data-testid="records-new-view-shared" />
                   {m.records_shared()}
                 </label>
                 <div class="flex justify-end gap-1.5">

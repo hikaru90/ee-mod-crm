@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { PickerOption } from '../types'
   import Check from '@lucide/svelte/icons/check'
-  import SearchIcon from '@lucide/svelte/icons/search'
   import Loader from '@lucide/svelte/icons/loader'
   import { onMount } from 'svelte'
   import UserAvatar from '../../user-avatar.svelte'
   import { Button } from '../../ui/button'
+  import { SearchField } from '../../ui/search-field'
   import { m } from '../../../paraglide/messages.js'
   import { TONE } from '../format'
 
@@ -127,11 +127,8 @@
 
 <div class="flex w-64 flex-col" data-testid="records-picker">
   <div class="flex items-center gap-2 border-b border-border p-2">
-    <div class="relative min-w-0 flex-1">
-    <SearchIcon class="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-    <!-- svelte-ignore a11y_autofocus -->
-    <input
-      class="surface-rim h-8 w-full min-w-0 rounded-md bg-card pr-3 pl-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+    <SearchField
+      containerClass="flex-1"
       placeholder={m.records_search()}
       value={query}
       {oninput}
@@ -144,7 +141,6 @@
       aria-label={label}
       data-testid="records-picker-search"
     />
-    </div>
     {#if busy}<Loader class="size-3 animate-spin text-muted-foreground" aria-label={m.records_loading()} />{/if}
   </div>
   <ul id={listId} class="max-h-64 overflow-y-auto py-1" role="listbox" aria-label={label} aria-multiselectable={multiple}>
