@@ -12,7 +12,7 @@ import type {
   ViewState,
 } from 'eigen-sdk/official/ui'
 import type { FilterInput } from '../types'
-import { lensTarget, type AttributeWire, type Lens, type MemberWire, type QueryRowWire, type ValueWire, type ViewWire } from './wire'
+import { lensTarget, type AttributeWire, type PipelineWire, type Lens, type MemberWire, type QueryRowWire, type ValueWire, type ViewWire } from './wire'
 
 /**
  * The CRM's tools on the core's records UI (plan/phase-crm.md C2), both ways, pure: attributes,
@@ -27,7 +27,7 @@ import { lensTarget, type AttributeWire, type Lens, type MemberWire, type QueryR
  */
 
 /** The ledger's computed attributes: the record page's highlights (observations, never a judgment). */
-export const HIGHLIGHT_SLUGS: ReadonlySet<string> = new Set(['last_interaction', 'next_meeting', 'interactions_30d', 'interactions_90d', 'strength', 'knows_best'])
+export const HIGHLIGHT_SLUGS: ReadonlySet<string> = new Set(['in_pipelines', 'last_interaction', 'next_meeting', 'interactions_30d', 'interactions_90d', 'strength', 'knows_best'])
 /** What the strength line reads besides the score: shown with it, so they are always asked for with it. */
 export const STRENGTH_FACTS = ['interactions_90d', 'last_interaction'] as const
 export const NAME_SLUG = 'name'
@@ -69,6 +69,7 @@ export function toneOf(color: string | null): RecordColor {
 
 /** A CRM attribute (crm.attributes_list) as the kit draws and edits it. */
 export function kitAttribute(a: AttributeWire, words: Pick<MapperWords, 'archivedOption'>): RecordAttribute {
+  const options = a.options.map((o) => ({ id: o.id, title: o.archived ? words.archivedOption(o.title) : o.title, color: toneOf(o.color) }))
   const base = { id: a.slug, slug: a.slug, title: a.title, readonly: a.computed || a.archived, system: a.computed && HIGHLIGHT_SLUGS.has(a.slug) }
   if (a.computed) {
     switch (a.slug) {
@@ -79,6 +80,9 @@ export function kitAttribute(a: AttributeWire, words: Pick<MapperWords, 'archive
       case 'interactions_30d':
       case 'interactions_90d':
         return { ...base, type: 'number', config: {} }
+      // The stage in each pipeline: every stage of the pipelines the viewer sees is one of its options.
+      case 'in_pipelines':
+        return { ...base, type: 'select', config: { options, multiple: true } }
       case 'strength':
       case 'knows_best':
         return { ...base, type: 'text', config: {} }
@@ -86,7 +90,6 @@ export function kitAttribute(a: AttributeWire, words: Pick<MapperWords, 'archive
         throw new Error(`crm: the computed attribute ${a.slug} has no view`)
     }
   }
-  const options = a.options.map((o) => ({ id: o.id, title: o.archived ? words.archivedOption(o.title) : o.title, color: toneOf(o.color) }))
   switch (a.type) {
     case 'text':
       return { ...base, type: 'text', config: {} }
@@ -161,6 +164,7 @@ export function kitValue(a: AttributeWire, values: readonly ValueWire[] | undefi
       const people = (first ?? []) as Array<{ memberId: string; name: string | null; count: number }>
       return people.length ? people.map((p) => words.knowsBest({ name: p.name ?? words.unknownMember, count: p.count })).join(', ') : null
     }
+    if (a.slug === 'in_pipelines') return ((first ?? []) as PipelineWire[]).flatMap((p) => (p.stage ? [p.stage.optionId] : []))
     if (a.slug === 'strength') throw new Error('crm: strength is read with its facts (kitRow)')
     return (first ?? null) as RecordValue
   }
@@ -510,15 +514,20 @@ export function fromCrmView(v: ViewWire, attrs: readonly AttributeWire[], look: 
   }
 }
 
-/** What crm.view_create / crm.view_update take for the kit's view (the name column first). */
-export function toCrmView(view: ViewState, attrs: readonly AttributeWire[], rest: FilterInput | null) {
+/**
+ * What crm.view_create / crm.view_update take for the kit's view (the name column first). `stored`: the
+ * columns of the view as saved; the pipeline stage column stays among them while no pipeline exists yet
+ * (the attribute is not offered then, so the person could not have hidden it).
+ */
+export function toCrmView(view: ViewState, attrs: readonly AttributeWire[], rest: FilterInput | null, stored: ViewWire['columns'] = []) {
+  const unseen = attrs.some((a) => a.slug === 'in_pipelines') ? [] : stored.filter((c) => c.attribute === 'in_pipelines')
   return {
     title: view.name,
     kind: view.kind,
     filter: toCrmFilter(view.filters, attrs, rest),
     sorts: view.sorts.map((s: SortClause) => ({ attribute: s.attribute, direction: s.direction })),
     groupBy: view.groupBy,
-    columns: [{ attribute: NAME_SLUG, width: null }, ...view.columns.filter((c) => c.attribute !== NAME_SLUG).map((c) => ({ attribute: c.attribute, width: c.width ?? null }))],
+    columns: [{ attribute: NAME_SLUG, width: null }, ...unseen, ...view.columns.filter((c) => c.attribute !== NAME_SLUG).map((c) => ({ attribute: c.attribute, width: c.width ?? null }))],
     sumAttribute: view.sumAttribute ?? null,
     visibility: view.shared ? ('shared' as const) : ('personal' as const),
   }

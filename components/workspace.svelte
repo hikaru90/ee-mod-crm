@@ -162,7 +162,7 @@
     if (!activeView) return
     shown = null
     try {
-      const out = await post<{ view: ViewWire }>('viewUpdate', { input: { viewId: activeView.id, ...toCrmView(next, attributes, rest) } })
+      const out = await post<{ view: ViewWire }>('viewUpdate', { input: { viewId: activeView.id, ...toCrmView(next, attributes, rest, activeView.columns) } })
       views = views.map((v) => (v.id === out.view.id ? out.view : v))
       const back = fromCrmView(out.view, attributes, look)
       working = back.view
@@ -175,7 +175,7 @@
   async function saveAsNew(next: ViewState): Promise<void> {
     shown = null
     try {
-      const out = await post<{ view: ViewWire }>('viewCreate', { input: { ...lensTarget(lens), ...toCrmView(next, attributes, rest) } })
+      const out = await post<{ view: ViewWire }>('viewCreate', { input: { ...lensTarget(lens), ...toCrmView(next, attributes, rest, activeView?.columns) } })
       views = [...views, out.view]
       activeViewId = out.view.id
       const back = fromCrmView(out.view, attributes, look)

@@ -295,6 +295,8 @@ export function describeCrmStore(name: string, fresh: () => Promise<CrmStore>): 
       const now = await s.currentValues({ recordIds: [keep.id] })
       expect(now.map((v) => v.data.text ?? v.data.refRecordId).sort()).toEqual(['Ada', 'CEO', acme.id, 'ada@acme.com', 'ada@home.org'].sort())
       expect((await s.entriesOfRecord(keep.id)).map((e) => e.id).sort()).toEqual([k1.id, g2.id].sort())
+      expect((await s.entriesOfRecords([keep.id])).map((e) => e.id).sort()).toEqual([k1.id, g2.id].sort())
+      expect(await s.entriesOfRecords([])).toEqual([])
       expect((await s.notes(keep.id)).length).toBe(1)
       const team = (await s.currentValues({ recordIds: [acme.id] })).filter((v) => v.attributeId === ca.find((a) => a.slug === 'team')!.id)
       expect(team.map((v) => v.data.refRecordId)).toEqual([keep.id])

@@ -638,6 +638,12 @@ export class PgCrmStore implements CrmStore {
     return rows.map(toEntry)
   }
 
+  async entriesOfRecords(recordIds: readonly string[]): Promise<ListEntry[]> {
+    if (recordIds.length === 0) return []
+    const rows = await this.sql.unsafe<EntryRow[]>(`SELECT ${ENTRY_COLUMNS} FROM list_entry WHERE record_id = ANY($1::uuid[]) ORDER BY created_at, id`, [[...recordIds]])
+    return rows.map(toEntry)
+  }
+
   async entryOf(listId: string, recordId: string): Promise<ListEntry | null> {
     const [row] = await this.sql.unsafe<EntryRow[]>(`SELECT ${ENTRY_COLUMNS} FROM list_entry WHERE list_id = $1::uuid AND record_id = $2::uuid`, [listId, recordId])
     return row ? toEntry(row) : null

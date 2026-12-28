@@ -62,7 +62,7 @@ describe('attributes', () => {
     ])
     expect(kit.find((a) => a.id === 'company')!.config).toEqual({ object: 'companies', multiple: false })
     const stage = kitAttribute(attr(deals, 'stage'), WORDS)
-    expect(stage).toMatchObject({ type: 'status', config: { stages: [{ title: 'Lead', color: 'grey' }, { title: 'In progress', color: 'blue' }, { title: 'Won', color: 'green' }, { title: 'Lost', color: 'red' }] } })
+    expect(stage).toMatchObject({ type: 'status', config: { stages: [{ title: 'Lead', color: 'grey' }, { title: 'In progress', color: 'blue' }, { title: 'Won', color: 'green' }, { title: 'Lost', color: 'pink' }] } })
     expect(kitAttribute(attr(deals, 'value'), WORDS)).toMatchObject({ type: 'currency', config: { currency: 'EUR' } })
     expect(kitAttribute(attr(deals, 'owner'), WORDS)).toMatchObject({ type: 'member', config: { multiple: false } })
     expect(kitAttribute(attr(deals, 'associated_people'), WORDS)).toMatchObject({ type: 'record', config: { object: 'people', multiple: true } })
@@ -108,6 +108,28 @@ describe('rows and values', () => {
     const r = kitRow(q.rows[0]!, attrs, MAP)
     expect([r.row.id, r.recordId, r.entryId]).toEqual([e.entry.id, p.record.id, e.entry.id])
     expect(r.row.values.stage).toBe(attr(attrs, 'stage').options.find((o) => o.title === 'Offer')!.id)
+  })
+
+  it('the pipeline stage is a column of coloured labels once there is a pipeline; a saved view keeps it until then', async () => {
+    const view = (await crm.run<{ views: ViewWire[] }>('crm.views_list', ANNA, { object: 'people' })).views[0]!
+    expect(view.columns[1]).toEqual({ attribute: 'in_pipelines', width: null })
+    // No pipeline yet: the column is not shown, and saving the view does not lose it.
+    const before = fromCrmView(view, people, look).view
+    expect(before.columns.map((c) => c.attribute)).not.toContain('in_pipelines')
+    expect(toCrmView(before, people, null, view.columns).columns.slice(0, 2)).toEqual([{ attribute: 'name', width: null }, { attribute: 'in_pipelines', width: null }])
+
+    const p = await crm.run<{ record: { id: string } }>('crm.record_create', ANNA, { object: 'people', values: { name: 'Grace' } })
+    const list = await crm.run<{ list: { id: string } }>('crm.list_create', ANNA, { title: 'Hiring', object: 'people', stages: ['Intro', 'Offer'] })
+    await crm.run('crm.list_entry_add', ANNA, { listId: list.list.id, recordId: p.record.id, values: { stage: 'Offer' } })
+    const attrs = (await crm.run<AttributesWire>('crm.attributes_list', ANNA, { object: 'people' })).attributes
+    const kit = kitAttribute(attr(attrs, 'in_pipelines'), WORDS)
+    expect(kit).toMatchObject({ type: 'select', readonly: true, system: true, config: { multiple: true, options: [{ title: 'Intro', color: 'blue' }, { title: 'Offer', color: 'purple' }] } })
+    const q = await crm.run<QueryWire>('crm.records_query', ANNA, savedQueryInput({ kind: 'object', object: 'people' }, view))
+    expect(kitRow(q.rows[0]!, attrs, MAP).row.values.in_pipelines).toEqual([attr(attrs, 'in_pipelines').options[1]!.id])
+    // Hidden by the person: gone from the saved view too.
+    const shown = fromCrmView(view, attrs, look).view
+    expect(shown.columns[0]).toEqual({ attribute: 'in_pipelines' })
+    expect(toCrmView({ ...shown, columns: shown.columns.slice(1) }, attrs, null, view.columns).columns.map((c) => c.attribute)).not.toContain('in_pipelines')
   })
 
   it('the strength shows its band with the observable facts next to it, never a bare adjective', async () => {

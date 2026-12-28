@@ -403,6 +403,10 @@ export class InMemoryCrmStore implements CrmStore {
     return this.entryRows.filter((e) => e.recordId === recordId).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map((e) => ({ ...e }))
   }
 
+  async entriesOfRecords(recordIds: readonly string[]): Promise<ListEntry[]> {
+    return this.entryRows.filter((e) => recordIds.includes(e.recordId)).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map((e) => ({ ...e }))
+  }
+
   async entryOf(listId: string, recordId: string): Promise<ListEntry | null> {
     const e = this.entryRows.find((x) => x.listId === listId && x.recordId === recordId)
     return e ? { ...e } : null

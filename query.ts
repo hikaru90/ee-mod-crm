@@ -85,6 +85,7 @@ type Resolved = { on: 'record' | 'entry'; attribute: Attribute } | { on: 'create
 
 function resolve(scope: QueryScope, slug: string): Resolved {
   if (slug === 'created_at') return { on: 'created_at', attribute: null }
+  if (slug === 'in_pipelines') throw new QueryError('in_pipelines is computed from the lists: it can be shown as a column, not filtered or sorted on. Query the list itself (list) to filter by its stage.')
   if (SYSTEM_SLUGS.has(slug))
     throw new QueryError(`${slug} is computed from the interaction ledger: it can be shown as a column, not filtered or sorted on.`)
   const r = scope.recordAttributes.find((a) => a.slug === slug)

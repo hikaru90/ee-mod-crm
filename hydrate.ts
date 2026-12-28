@@ -27,7 +27,8 @@ import {
  *   relation → { recordId, object, displayName }
  *   computed: created_at, last_interaction, next_meeting → ISO date-time | null;
  *             interactions_30d, interactions_90d → number; strength → { score, band };
- *             knows_best → [{ memberId, name, count, lastAt }] (as one value)
+ *             knows_best → [{ memberId, name, count, lastAt }] (as one value);
+ *             in_pipelines → [{ listId, list, listTitle, entryId, stage: { optionId, title, color } | null }] (as one value)
  */
 
 export type ActorWire = { kind: Actor['kind']; id: string | null; name: string | null }
@@ -73,12 +74,17 @@ export function namesFrom(
   return { nameOf, actor: (a) => ({ kind: a.kind, id: a.id, name: nameOf(a.id) }) }
 }
 
+/** One pipeline (a list with stages) a record is in, and its stage there (null: none yet). */
+export type PipelineWire = { listId: string; list: string; listTitle: string; entryId: string; stage: { optionId: string; title: string; color: string | null } | null }
+
 export type HydrateIo = {
   store: CrmStore
   names: Names
   now: Date
   /** The ledger's aggregate per key (interactionsOf(ctx).summaryOf): one key per record. */
   summaryOf: (keys: InteractionSummaryKey[], now: Date) => Promise<InteractionKeySummary[]>
+  /** The pipelines each record is in, as far as the viewer sees them (record id → its pipelines). */
+  pipelinesOf: (object: CrmObject, recordIds: readonly string[]) => Promise<Map<string, PipelineWire[]>>
 }
 
 const LEDGER_SLUGS = new Set<string>(SYSTEM_ATTRIBUTES.filter((a) => a.ledger).map((a) => a.slug))
@@ -175,12 +181,13 @@ export async function signalsOf(io: HydrateIo, object: CrmObject, records: reado
   return out
 }
 
-function computedValues(slugs: ReadonlySet<string> | null, r: CrmRecord, s: RecordSignals | undefined, names: Names): Record<string, ValueWire[]> {
+function computedValues(slugs: ReadonlySet<string> | null, r: CrmRecord, s: RecordSignals | undefined, names: Names, pipelines: PipelineWire[] | null): Record<string, ValueWire[]> {
   const sys: ActorWire = { kind: 'system', id: null, name: null }
   const one = (value: unknown): ValueWire[] => [{ value, setBy: sys, setAt: null }]
   const out: Record<string, ValueWire[]> = {}
   const want = (slug: string) => !slugs || slugs.has(slug)
   if (want('created_at')) out.created_at = one(r.createdAt.toISOString())
+  if (pipelines) out.in_pipelines = one(pipelines)
   if (!s) return out
   if (want('last_interaction')) out.last_interaction = one(s.lastInteractionAt?.toISOString() ?? null)
   if (want('next_meeting')) out.next_meeting = one(s.nextMeetingAt?.toISOString() ?? null)
@@ -214,6 +221,8 @@ export async function hydrate(
   const wantLedger = !include || [...include].some((s) => LEDGER_SLUGS.has(s))
   const signals = wantLedger ? await signalsOf(io, object, records, recordValues, attrs) : new Map<string, RecordSignals>()
 
+  const pipelines = !include || include.has('in_pipelines') ? await io.pipelinesOf(object, records.map((r) => r.id)) : null
+
   const out = new Map<string, RecordWire>()
   for (const r of records) {
     out.set(r.id, {
@@ -226,7 +235,7 @@ export async function hydrate(
       createdBy: io.names.actor(r.createdBy),
       values: {
         ...valuesOf(attrs, recordValues.filter((v) => v.recordId === r.id), related, io.names, include),
-        ...computedValues(include, r, signals.get(r.id), io.names),
+        ...computedValues(include, r, signals.get(r.id), io.names, pipelines ? (pipelines.get(r.id) ?? []) : null),
       },
     })
   }

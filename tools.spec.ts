@@ -310,6 +310,46 @@ describe('lists and pipelines', () => {
     expect(got.lists).toEqual([{ list: { id: created.list.id, slug: 'fundraising', title: 'Fundraising' }, entry: expect.objectContaining({ id: e1.entry.id }) }])
   })
 
+  it('stages get colours of their own (never red, orange or yellow), chosen ones stay, and every colour can be changed', async () => {
+    const colours = (a: { options: Array<{ title: string; color: string | null }> }) => a.options.map((o) => [o.title, o.color])
+    await run('crm.list_create', ANNA, { title: 'Sales', object: 'people', stages: ['Intro', { title: 'Stuck', color: 'red' }, { title: 'Offer' }] })
+    const stage = (await run('crm.attributes_list', ANNA, { list: 'sales' })).attributes.find((a: { slug: string }) => a.slug === 'stage')
+    expect(colours(stage)).toEqual([['Intro', 'blue'], ['Stuck', 'red'], ['Offer', 'purple']])
+    const upd = await run('crm.attribute_update', ANNA, { attributeId: stage.id, options: { add: [{ title: 'Won' }], update: [{ id: stage.options[0].id, color: 'green' }] } })
+    expect(colours(upd.attribute)).toEqual([['Intro', 'green'], ['Stuck', 'red'], ['Offer', 'purple'], ['Won', 'teal']])
+    await expect(run('crm.attribute_update', ANNA, { attributeId: stage.id, options: { update: [{ id: stage.options[0].id, color: 'turquoise' }] } })).rejects.toThrow(/color/)
+    const source = await run('crm.attribute_create', ANNA, { list: 'sales', title: 'Source', type: 'select', options: [{ title: 'Fair' }] })
+    expect(colours(source.attribute)).toEqual([['Fair', null]])
+    const deals = await run('crm.attributes_list', ANNA, { object: 'deals' })
+    expect(deals.attributes.find((a: { slug: string }) => a.slug === 'stage').options.map((o: { color: string }) => o.color)).toEqual(['gray', 'blue', 'green', 'pink'])
+  })
+
+  it('in_pipelines: the stage in every pipeline the viewer sees, on the plain list, the record and the export', async () => {
+    const p = await run('crm.record_create', ANNA, { object: 'people', values: { name: 'Ada' } })
+    const other = await run('crm.record_create', ANNA, { object: 'people', values: { name: 'Zoe' } })
+    const slugs = async (c: ToolContext) => (await run('crm.attributes_list', c, { object: 'people' })).attributes.map((a: { slug: string }) => a.slug)
+    expect(await slugs(ANNA)).not.toContain('in_pipelines')
+    await run('crm.list_create', ANNA, { title: 'Newsletter', object: 'people' })
+    expect(await slugs(ANNA)).not.toContain('in_pipelines')
+
+    await run('crm.list_create', ANNA, { title: 'Sales', object: 'people', stages: ['Intro', 'Offer'] })
+    await run('crm.list_create', ANNA, { title: 'Hiring', object: 'people', stages: ['Call', 'Trial'], visibility: 'private' })
+    await run('crm.list_entry_add', ANNA, { listId: 'sales', recordId: p.record.id, values: { stage: 'Offer' } })
+    await run('crm.list_entry_add', ANNA, { listId: 'hiring', recordId: p.record.id, values: { stage: 'Call' } })
+    await run('crm.list_entry_add', ANNA, { listId: 'sales', recordId: other.record.id })
+    const column = async (c: ToolContext) => (await run('crm.attributes_list', c, { object: 'people' })).attributes.find((a: { slug: string }) => a.slug === 'in_pipelines')
+    expect((await column(ANNA)).options.map((o: { title: string }) => o.title).sort()).toEqual(['Call · Hiring', 'Intro · Sales', 'Offer · Sales', 'Trial · Hiring'])
+    // Ben does not see the private pipeline: neither its stages nor that Ada is in it.
+    expect((await column(BEN)).options.map((o: { title: string }) => o.title)).toEqual(['Intro', 'Offer'])
+
+    const read = async (c: ToolContext) => (await run('crm.records_query', c, { object: 'people', attributes: ['in_pipelines'], sorts: [{ attribute: 'name', direction: 'asc' }] })).rows.map((r: { record: { values: { in_pipelines: Array<{ value: Array<{ listTitle: string; stage: { title: string; color: string } | null }> }> } } }) => r.record.values.in_pipelines[0]!.value.map((x) => [x.listTitle, x.stage?.title ?? null]).sort())
+    expect(await read(ANNA)).toEqual([[['Hiring', 'Call'], ['Sales', 'Offer']], [['Sales', null]]])
+    expect(await read(BEN)).toEqual([[['Sales', 'Offer']], [['Sales', null]]])
+    expect((await run('crm.record_get', BEN, { recordId: p.record.id })).record.values.in_pipelines[0].value).toMatchObject([{ list: 'sales', stage: { title: 'Offer', color: 'purple' } }])
+    expect((await run('crm.export_csv', BEN, { object: 'people', attributes: ['name', 'in_pipelines'] })).csv).toContain('Sales: Offer')
+    await refused(run('crm.records_query', ANNA, { object: 'people', filter: { in_pipelines: 'Offer' } }), 'invalid_input', /Query the list itself/)
+  })
+
   it('a private list is seen by its creator, admins and whom it is shared with (people and groups); only they manage it', async () => {
     const l = await run('crm.list_create', ANNA, { title: 'Board seats', object: 'people', visibility: 'private' })
     expect((await run('crm.lists_list', BEN, {})).lists).toEqual([])

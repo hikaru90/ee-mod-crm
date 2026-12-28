@@ -121,6 +121,24 @@ describe.skipIf(!url)('CRM store (Postgres, module role)', () => {
     expect((await sql`SELECT base FROM sync_link ORDER BY source_id`).map((l) => l.base)).toEqual([base, base])
   })
 
+  it('0005_view_pipelines: the People and Companies tables that came with the CRM show the stage after the name; other views stay', async () => {
+    await sql`TRUNCATE object, list, attribute, attribute_option, record, list_entry, value, view, note, sync_source, sync_link CASCADE`
+    const [p] = await sql`INSERT INTO object (slug, singular, plural) VALUES ('people', 'Person', 'People') RETURNING id`
+    const [d] = await sql`INSERT INTO object (slug, singular, plural) VALUES ('deals', 'Deal', 'Deals') RETURNING id`
+    const view = (object: string, title: string, owner: string, columns: string[]) =>
+      sql`INSERT INTO view (object_id, title, kind, columns, visibility, owner_id, position, created_at, updated_at) VALUES (${object}, ${title}, 'table', ${sql.json(columns.map((attribute) => ({ attribute, width: 200 })))}, 'shared', ${owner}, 0, now(), now())`
+    await view(p!.id, 'a seeded', 'system', ['name', 'company'])
+    await view(p!.id, 'b nameless', 'system', ['company'])
+    await view(p!.id, 'c own', 'anna', ['name', 'company'])
+    await view(d!.id, 'd deals', 'system', ['name', 'stage'])
+    const migration = readFileSync(new URL('./migrations/0005_view_pipelines.sql', import.meta.url), 'utf8')
+    await sql.unsafe(migration)
+    await sql.unsafe(migration)
+    const rows = await sql<{ columns: Array<{ attribute: string; width: number | null }> }[]>`SELECT columns FROM view ORDER BY title`
+    expect(rows.map((r) => r.columns.map((c) => c.attribute))).toEqual([['name', 'in_pipelines', 'company'], ['in_pipelines', 'company'], ['name', 'company'], ['name', 'stage']])
+    expect(rows[0]!.columns).toEqual([{ attribute: 'name', width: 200 }, { attribute: 'in_pipelines', width: null }, { attribute: 'company', width: 200 }])
+  })
+
   describeCrmStore('Postgres', async () => {
     await sql`TRUNCATE object, list, attribute, attribute_option, record, list_entry, value, view, note, sync_source, sync_link CASCADE`
     return new PgCrmStore(sql)

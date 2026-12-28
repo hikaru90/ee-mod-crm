@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { toolLocale, toolRefusal, type InteractionKeySummary, type Locale, type InteractionSummaryKey, type ModulePrivacyView, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
+import { OPTION_COLORS, stageColors } from './colors'
 import { columnCount, parseCsv, toCsv, CSV_SEPARATORS } from './csv'
-import { displayNames, hydrate, namesFrom, type EntryWire, type Names, type RecordWire, type ValueWire } from './hydrate'
+import { displayNames, hydrate, namesFrom, type EntryWire, type Names, type PipelineWire, type RecordWire, type ValueWire } from './hydrate'
 import { compileFilter, compileQuery, compileSorts, opsFor, QueryError, sortable, QUERY_LIMIT_MAX, type QueryScope } from './query'
 import { IDENTITY_SLUGS, NAME_SLUG } from './standard'
 import { contactsError, ERRORS_SHOWN, runSyncPass, type SyncPorts } from './sync'
@@ -26,6 +27,7 @@ import {
   VIEW_VISIBILITIES,
   type Actor,
   type Attribute,
+  type AttributeOption,
   type AttributeType,
   type Cardinality,
   type CrmEvent,
@@ -315,12 +317,26 @@ function computedWires(object: CrmObject, locale: Locale) {
     locked: true,
     archived: false,
     position: 10_000 + i,
-    options: [],
+    options: [] as Array<{ id: string; title: string; color: string | null; position: number; archived: boolean }>,
     currency: null,
     relation: null,
     filterOps: s.slug === 'created_at' ? ([...opsFor('created_at')] as string[]) : [],
     sortable: s.slug === 'created_at',
   }))
+}
+
+/**
+ * The computed attributes an object has now: `in_pipelines` only while the viewer sees a pipeline over it, with
+ * every stage of those pipelines as its options (named with their list where there are several pipelines).
+ */
+async function computedNow(c: Call, object: CrmObject, locale: Locale) {
+  const over = await pipelinesOver(c, object.id)
+  const options = over.flatMap(({ list, stage }) =>
+    stage.options.map((o) => ({ id: o.id, title: over.length > 1 ? `${o.title} · ${list.title}` : o.title, color: o.color, archived: o.archivedAt !== null })),
+  )
+  return computedWires(object, locale)
+    .filter((w) => w.slug !== 'in_pipelines' || over.length > 0)
+    .map((w) => (w.slug === 'in_pipelines' ? { ...w, options: options.map((o, position) => ({ ...o, position })) } : w))
 }
 
 const attributeSchema = z.object({
@@ -390,8 +406,34 @@ async function viewWire(c: Call, v: View, objects: Map<string, CrmObject>, lists
 
 // ── reads of records ──────────────────────────────────────────────────────────────────────────
 
+/** The lists over an object with stages that the viewer sees, each with its first live status attribute. */
+async function pipelinesOver(c: Call, objectId: string): Promise<Array<{ list: CrmList; stage: Attribute }>> {
+  const out: Array<{ list: CrmList; stage: Attribute }> = []
+  for (const list of await visibleLists(c, objectId)) {
+    const stage = (await c.d.store.attributes({ listId: list.id })).find((a) => a.type === 'status')
+    if (stage) out.push({ list, stage })
+  }
+  return out
+}
+
+async function pipelinesOf(c: Call, object: CrmObject, recordIds: readonly string[]): Promise<Map<string, PipelineWire[]>> {
+  const out = new Map<string, PipelineWire[]>()
+  const over = await pipelinesOver(c, object.id)
+  if (over.length === 0) return out
+  const entries = (await c.d.store.entriesOfRecords(recordIds)).filter((e) => over.some((p) => p.list.id === e.listId))
+  const values = await c.d.store.currentValues({ entryIds: entries.map((e) => e.id) })
+  // In the lists' order, so a record's pipelines read alike in every row.
+  for (const { list, stage } of over)
+    for (const e of entries.filter((x) => x.listId === list.id)) {
+      const v = values.find((x) => x.entryId === e.id && x.attributeId === stage.id)
+      const o = v ? stage.options.find((x) => x.id === v.data.optionId) : undefined
+      out.set(e.recordId, [...(out.get(e.recordId) ?? []), { listId: list.id, list: list.slug, listTitle: list.title, entryId: e.id, stage: o ? { optionId: o.id, title: o.title, color: o.color } : null }])
+    }
+  return out
+}
+
 async function hydrateIo(c: Call) {
-  return { store: c.d.store, names: await c.names(), now: c.at, summaryOf: c.d.summaryOf }
+  return { pipelinesOf: (object: CrmObject, recordIds: readonly string[]) => pipelinesOf(c, object, recordIds), store: c.d.store, names: await c.names(), now: c.at, summaryOf: c.d.summaryOf }
 }
 
 async function recordWires(c: Call, records: readonly CrmRecord[], include: ReadonlySet<string> | null): Promise<Map<string, RecordWire>> {
@@ -486,7 +528,10 @@ function cellText(values: ValueWire[] | undefined): string {
     .map((v) => {
       const x = v.value as unknown
       if (x === null || x === undefined) return ''
-      if (Array.isArray(x)) return x.map((k: { name?: string | null; memberId?: string }) => k.name ?? k.memberId ?? '').join(', ')
+      if (Array.isArray(x))
+        return x
+          .map((k: { name?: string | null; memberId?: string } | PipelineWire) => ('listTitle' in k ? `${k.listTitle}${k.stage ? `: ${k.stage.title}` : ''}` : (k.name ?? k.memberId ?? '')))
+          .join(', ')
       if (typeof x !== 'object') return String(x)
       const o = x as Record<string, unknown>
       if ('amount' in o) return o.amount === null ? '' : `${o.amount} ${o.currency}`
@@ -512,7 +557,15 @@ const writeValues = {
   add: valuesInput.optional().describe('Several-value attributes: slug → values to add.'),
   remove: valuesInput.optional().describe('Several-value attributes: slug → values to remove.'),
 }
-const optionInput = z.object({ title: z.string().trim().min(1).max(100), color: z.string().trim().min(1).max(30).nullable().optional() }).strict()
+const color = z.enum(OPTION_COLORS).nullable().optional()
+const optionInput = z.object({ title: z.string().trim().min(1).max(100), color: color.describe('Left out, a stage gets a colour of its own (never red, orange or yellow); a select choice gets none.') }).strict()
+
+/** New options as they are stored: a stage nobody chose a colour for gets one of its own (colors.ts). */
+function coloured(type: AttributeType, options: ReadonlyArray<{ title: string; color?: string | null }>, before: readonly AttributeOption[] = []): Array<{ title: string; color: string | null }> {
+  const colors = type === 'status' ? stageColors(options.map((o) => o.color), before) : options.map((o) => o.color ?? null)
+  return options.map((o, n) => ({ title: o.title, color: colors[n]! }))
+}
+
 const shareInput = z.object({ userIds: z.array(id).max(200).optional(), groupIds: z.array(id).max(200).optional() }).strict()
 const columnInput = z.object({ attribute: z.string().min(1), width: z.number().int().min(40).max(2000).nullable().optional() }).strict()
 
@@ -599,7 +652,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       options: z
         .object({
           add: z.array(optionInput).max(100).optional(),
-          update: z.array(z.object({ id, title: z.string().trim().min(1).max(100).optional(), color: z.string().trim().min(1).max(30).nullable().optional(), position: z.number().int().min(-1000).max(1000).optional() }).strict()).max(100).optional(),
+          update: z.array(z.object({ id, title: z.string().trim().min(1).max(100).optional(), color, position: z.number().int().min(-1000).max(1000).optional() }).strict()).max(100).optional(),
           archive: z.array(id).max(100).optional(),
           restore: z.array(id).max(100).optional(),
         })
@@ -641,7 +694,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       title: z.string().trim().min(1).max(100),
       object: slug,
       slug: slug.optional(),
-      stages: z.array(z.string().trim().min(1).max(100)).min(2).max(30).optional().describe('Makes it a pipeline: a status list attribute "Stage" with these stages in order, and a board view by stage.'),
+      stages: z.array(z.union([z.string().trim().min(1).max(100), optionInput])).min(2).max(30).optional().describe('Makes it a pipeline: a status list attribute "Stage" with these stages in order, and a board view by stage. A stage is its title, or { title, color }; without a color each gets one of its own. Recolour later: crm.attribute_update.'),
       visibility: z.enum(LIST_VISIBILITIES).default('team').describe('team: every member; private: you, admins and whom you share it with.'),
       shareWith: shareInput.optional(),
     })
@@ -863,14 +916,14 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     ),
     read(
       'crm.attributes_list',
-      'The attributes (columns) of an object, or of a list: for a list, its parent object’s attributes (on: record) and the list’s own (on: entry). Each with slug, title, type, whether it holds several values, is unique or required, its options (select, status: in order), currency, relation (object, inverse, cardinality), which filter operators it takes and whether it sorts. Computed attributes come last (computed: true): created_at, and for people and companies last_interaction, next_meeting, interactions_30d, interactions_90d, strength, knows_best — shown, not written; only created_at filters and sorts.',
+      'The attributes (columns) of an object, or of a list: for a list, its parent object’s attributes (on: record) and the list’s own (on: entry). Each with slug, title, type, whether it holds several values, is unique or required, its options (select, status: in order), currency, relation (object, inverse, cardinality), which filter operators it takes and whether it sorts. Computed attributes come last (computed: true): created_at, in_pipelines (the stage in each pipeline over this object, once there is one), and for people and companies last_interaction, next_meeting, interactions_30d, interactions_90d, strength, knows_best — shown, not written; only created_at filters and sorts.',
       attributesInput,
       async (c, i: z.infer<typeof attributesInput>) => {
         const t = await attributeTarget(c, i)
         const own = await c.d.store.attributes({ objectId: t.object.id }, i.includeArchived)
         const wires = [...(await Promise.all(own.map((a) => attributeWire(c.d, a, 'record'))))]
         if (t.list) wires.push(...(await Promise.all((await c.d.store.attributes({ listId: t.list.id }, i.includeArchived)).map((a) => attributeWire(c.d, a, 'entry')))))
-        return { object: objectWire(t.object), list: t.list ? { id: t.list.id, slug: t.list.slug, title: t.list.title } : null, attributes: [...wires, ...computedWires(t.object, await toolLocale(c.ctx))] }
+        return { object: objectWire(t.object), list: t.list ? { id: t.list.id, slug: t.list.slug, title: t.list.title } : null, attributes: [...wires, ...(await computedNow(c, t.object, await toolLocale(c.ctx)))] }
       },
       z.object({ object: z.object({ id: z.string(), slug: z.string(), singular: z.string(), plural: z.string(), standard: z.boolean(), ledger: z.boolean() }), list: z.object({ id: z.string(), slug: z.string(), title: z.string() }).nullable(), attributes: z.array(attributeSchema) }),
     ),
@@ -933,7 +986,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
           standard: false,
           locked: false,
           config: i.currency ? { currency: i.currency } : {},
-          options: (i.options ?? []).map((o) => ({ title: o.title, color: o.color ?? null })),
+          options: coloured(type, i.options ?? []),
         }
         try {
           if (type !== 'relation') {
@@ -961,7 +1014,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     ),
     write(
       'crm.attribute_update',
-      'Change an attribute: its title, whether it is required, and its options (select choices, status stages): add, rename, recolour, reorder (position), archive and restore. Options are never deleted; archived ones stay on the values that hold them. The type and slug never change.',
+      'Change an attribute: its title, whether it is required, and its options (select choices, status stages): add, rename, recolour (color: grey, blue, teal, green, purple, pink, or yellow, orange, red), reorder (position), archive and restore. Options are never deleted; archived ones stay on the values that hold them. The type and slug never change.',
       'internal',
       'Changed an attribute in the CRM',
       attributeUpdateInput,
@@ -974,7 +1027,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
         const foreign = [...(i.options?.update ?? []).map((u) => u.id), ...(i.options?.archive ?? []), ...(i.options?.restore ?? [])].filter((x) => !own.has(x))
         if (foreign.length) throw await refuse(c, 'invalid_input', 'crm_err_not_options', { slug: a.slug, ids: foreign.join(', ') })
         await asInput(async () => {
-          for (const o of i.options?.add ?? []) await c.d.store.addOption(a.id, { title: o.title, color: o.color ?? null })
+          for (const o of coloured(a.type, i.options?.add ?? [], a.options)) await c.d.store.addOption(a.id, o)
           for (const u of i.options?.update ?? []) await c.d.store.updateOption(u.id, { title: u.title, color: u.color, position: u.position })
           for (const x of i.options?.archive ?? []) await c.d.store.updateOption(x, { archivedAt: c.at })
           for (const x of i.options?.restore ?? []) await c.d.store.updateOption(x, { archivedAt: null })
@@ -1036,7 +1089,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     ),
     read(
       'crm.record_get',
-      'One record with every value (typed, with who set it and when), its computed attributes (created_at; for people and companies last interaction, next meeting, interactions in 30/90 days, connection strength 0–100 with its band, who knows them best), its brain anchor, and the lists you can see it in with its entry there (list-attribute values such as the stage). Notes: crm.notes_list; a value’s history: crm.record_value_history.',
+      'One record with every value (typed, with who set it and when), its computed attributes (created_at; in_pipelines: the pipelines it is in with its stage; for people and companies last interaction, next meeting, interactions in 30/90 days, connection strength 0–100 with its band, who knows them best), its brain anchor, and the lists you can see it in with its entry there (list-attribute values such as the stage). Notes: crm.notes_list; a value’s history: crm.record_value_history.',
       recordIdInput,
       async (c, i: z.infer<typeof recordIdInput>) => {
         const r = await recordOf(c, i.recordId)
@@ -1246,7 +1299,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
           const objectAttrs = await c.d.store.attributes({ objectId: object.id }, true)
           const stageSlug = objectAttrs.some((a) => a.slug === 'stage') ? 'list_stage' : 'stage'
           await c.d.store.addAttribute(
-            { objectId: null, listId: list.id, slug: stageSlug, title: 'Stage', type: 'status', multi: false, unique: false, required: false, standard: false, locked: false, config: {}, options: i.stages.map((t) => ({ title: t, color: null })) },
+            { objectId: null, listId: list.id, slug: stageSlug, title: 'Stage', type: 'status', multi: false, unique: false, required: false, standard: false, locked: false, config: {}, options: coloured('status', i.stages.map((s) => (typeof s === 'string' ? { title: s } : s))) },
             c.at,
           )
           await c.d.store.addView({ objectId: null, listId: list.id, title: 'Table', kind: 'table', filter: null, sorts: [], groupBy: null, columns: [nameColumn, { attribute: stageSlug, width: null }], sumAttribute: null, visibility: 'shared', ownerId: owner }, c.at)
@@ -1260,7 +1313,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     ),
     write(
       'crm.list_update',
-      'Change a list: title, visibility (team or private) and whom a private list is shared with (people and member groups; replaces the shares). Its creator or an admin.',
+      'Change a list: title, visibility (team or private) and whom a private list is shared with (people and member groups; replaces the shares). Its stages and their colours: crm.attribute_update. Its creator or an admin.',
       'internal',
       'Changed a CRM list',
       listUpdateInput,

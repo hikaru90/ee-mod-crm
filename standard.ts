@@ -56,7 +56,7 @@ export const STANDARD_OBJECTS: readonly StandardObject[] = [
           { title: 'Lead', color: 'gray' },
           { title: 'In progress', color: 'blue' },
           { title: 'Won', color: 'green' },
-          { title: 'Lost', color: 'red' },
+          { title: 'Lost', color: 'pink' },
         ],
       },
       { slug: 'owner', title: 'Deal owner', type: 'member' },
@@ -70,8 +70,8 @@ export const STANDARD_OBJECTS: readonly StandardObject[] = [
 
 /** One shared table per standard object (Attio's "All people" …), and the deals board by stage. */
 export const STANDARD_VIEWS: readonly StandardView[] = [
-  { object: 'people', title: 'All people', kind: 'table', columns: ['name', 'email_addresses', 'company', 'job_title', 'last_interaction', 'strength', 'knows_best'] },
-  { object: 'companies', title: 'All companies', kind: 'table', columns: ['name', 'domains', 'categories', 'team', 'last_interaction', 'strength'] },
+  { object: 'people', title: 'All people', kind: 'table', columns: ['name', 'in_pipelines', 'email_addresses', 'company', 'job_title', 'last_interaction', 'strength', 'knows_best'] },
+  { object: 'companies', title: 'All companies', kind: 'table', columns: ['name', 'in_pipelines', 'domains', 'categories', 'team', 'last_interaction', 'strength'] },
   { object: 'deals', title: 'All deals', kind: 'table', columns: ['name', 'stage', 'owner', 'value', 'close_date', 'associated_company'] },
   { object: 'deals', title: 'Deals by stage', kind: 'board', groupBy: 'stage', sumAttribute: 'value', columns: ['name', 'value', 'owner', 'associated_company'] },
 ]

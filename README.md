@@ -89,6 +89,12 @@ sync's values "Contacts" or "Email".
 - A list is over one object; one record sits in a list at most once, and in as many lists as needed.
   A pipeline is a list created with `stages`: a status list attribute `stage` (or `list_stage` when the
   object has a `stage` of its own) plus a table view and a board view by stage.
+- Stage colours (`colors.ts`): a stage created without a colour gets one of its own (blue, purple, teal, pink,
+  green, grey; the least used first). Red, orange and yellow are never given automatically, a person may pick
+  them. Set or change them with `crm.list_create` (`stages: [{ title, color }]`), `crm.attribute_create` and
+  `crm.attribute_update`, or under Fields.
+- `in_pipelines` (computed, on every object with a pipeline the viewer sees): the pipelines a record is in and
+  its stage in each, a column of the People and Companies tables and a highlight on the record page.
 - List visibility (Contacts' model, on the list): `team` (every member) or `private` (its creator,
   admins, and the people and member groups it is shared with). Records are company-wide, as in Attio.
   List settings and list attributes: its creator or an admin. Object attributes: admins.
@@ -271,6 +277,7 @@ plan lives); an action refused so shows the same, never a crash.
 | `sync-fakes.ts` | test support: Contacts' `contacts.sync` port and Email's audience in memory |
 | `csv.ts` | CSV in (the Contacts parser) and out |
 | `db-store.ts`, `memory-store.ts`, `store-contract.ts` | the two stores and their one contract spec |
+| `colors.ts` | the option colours and what a new stage gets |
 | `migrations/` | the module's own schema |
 | `published/shell.ts` | blurb and events for the core's shell |
 | `vendor/eigen-sdk/` | the SDK, copied from the core; `.sdk-version` = `coreApi`, `.sdk-commit` = the core commit |

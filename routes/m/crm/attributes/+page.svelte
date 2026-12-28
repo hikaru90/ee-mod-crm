@@ -4,6 +4,7 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import { Button, Checkbox, docTitle, enhance, ErrorNotice, Input, Label, NativeSelect, PageFrame, PageHeader, RECORD_COLORS, RECORD_TONE, resolve, Textarea, type PageProps, Heading, PillTabs } from 'eigen-sdk/official/ui'
+  import { stageColors } from '../../../../colors'
   import PlanGate from '../../../../components/plan-gate.svelte'
   import { toneOf } from '../../../../ui/mapper'
   import { m } from '../../../../ui/words'
@@ -182,15 +183,18 @@
                 {/each}
               </ol>
               {#if crm.canChange}
-                <form method="post" action="?/attributeUpdate" use:enhance class="flex flex-wrap items-center gap-2">
-                  <input type="hidden" name="attributeId" value={a.id} />
-                  <input type="hidden" name="op" value="optionAdd" />
-                  <Input name="optionTitle" required maxlength={100} dictation={false} class="h-7 w-44" placeholder={a.type === 'status' ? m.crm_stage_new() : m.crm_option_new()} aria-label={m.crm_option_title()} />
-                  <NativeSelect name="color" size="xs" aria-label={m.crm_option_color()}>
-                    {#each RECORD_COLORS as c (c)}<option value={c}>{colorLabel(c)}</option>{/each}
-                  </NativeSelect>
-                  <Button type="submit" size="xs" variant="outline" data-testid="crm-option-add">{m.crm_add()}</Button>
-                </form>
+                {#key a.options.length}
+                  <form method="post" action="?/attributeUpdate" use:enhance class="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="attributeId" value={a.id} />
+                    <input type="hidden" name="op" value="optionAdd" />
+                    <Input name="optionTitle" required maxlength={100} dictation={false} class="h-7 w-44" placeholder={a.type === 'status' ? m.crm_stage_new() : m.crm_option_new()} aria-label={m.crm_option_title()} />
+                    <!-- A new stage starts on the colour used least so far (colors.ts); a choice on grey. -->
+                    <NativeSelect name="color" size="xs" value={a.type === 'status' ? toneOf(stageColors([undefined], a.options)[0]!) : 'grey'} aria-label={m.crm_option_color()}>
+                      {#each RECORD_COLORS as c (c)}<option value={c}>{colorLabel(c)}</option>{/each}
+                    </NativeSelect>
+                    <Button type="submit" size="xs" variant="outline" data-testid="crm-option-add">{m.crm_add()}</Button>
+                  </form>
+                {/key}
               {/if}
             </div>
           {/if}
