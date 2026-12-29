@@ -13,6 +13,7 @@ import {
   type ListEntry,
   type NewAttribute,
   type Note,
+  type NewOption,
   type OptionPatch,
   type QueryAst,
   type QueryPage,
@@ -109,7 +110,7 @@ export class InMemoryCrmStore implements CrmStore {
       position: a.position ?? siblings.reduce((m, x) => Math.max(m, x.position + 1), 0),
       archivedAt: null,
       createdAt: at,
-      options: a.options.map((o, i) => ({ id: randomUuid(), attributeId: id, title: o.title, color: o.color, position: i, archivedAt: null })),
+      options: a.options.map((o, i) => ({ id: randomUuid(), attributeId: id, title: o.title, color: o.color, closed: o.closed ?? false, position: i, archivedAt: null })),
     }
     this.attributeRows.push(row)
     return row
@@ -134,11 +135,11 @@ export class InMemoryCrmStore implements CrmStore {
     return this.copyAttribute(a)
   }
 
-  async addOption(attributeId: string, option: { title: string; color: string | null }): Promise<AttributeOption> {
+  async addOption(attributeId: string, option: NewOption): Promise<AttributeOption> {
     const a = this.attributeRows.find((x) => x.id === attributeId)
     if (!a) throw new Error(`No attribute ${attributeId}.`)
     if (a.options.some((o) => o.title.toLowerCase() === option.title.toLowerCase())) throw new Error(`${a.slug} has an option "${option.title}" already.`)
-    const o: AttributeOption = { id: randomUuid(), attributeId, title: option.title, color: option.color, position: a.options.reduce((m, x) => Math.max(m, x.position + 1), 0), archivedAt: null }
+    const o: AttributeOption = { id: randomUuid(), attributeId, title: option.title, color: option.color, closed: option.closed ?? false, position: a.options.reduce((m, x) => Math.max(m, x.position + 1), 0), archivedAt: null }
     a.options.push(o)
     return { ...o }
   }

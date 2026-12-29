@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compileQuery, type QueryScope } from './query'
 import { seedStandard } from './seed'
+import { STANDARD_OBJECTS } from './standard'
 import { parseValue } from './values'
 import { planWrites, type WriteIo } from './write'
 import { UniqueConflictError, type Actor, type Attribute, type CrmStore, type FilterInput, type SortSpec, type ValueTarget } from './types'
@@ -64,12 +65,12 @@ export function describeCrmStore(name: string, fresh: () => Promise<CrmStore>): 
       expect((await s.objects()).map((o) => o.slug).sort()).toEqual(['companies', 'deals', 'people'])
       expect(slugs(pa)).toEqual(['name', 'email_addresses', 'phone_numbers', 'job_title', 'company', 'description', 'linkedin', 'deals'])
       expect(slugs(ca)).toEqual(['name', 'domains', 'description', 'categories', 'team', 'deals', 'linkedin'])
-      expect(slugs(da)).toEqual(['name', 'stage', 'owner', 'value', 'close_date', 'associated_company', 'associated_people'])
+      expect(slugs(da)).toEqual(['name', 'stage', 'next_step', 'next_step_on', 'owner', 'value', 'close_date', 'associated_company', 'associated_people'])
       const company = pa.find((a) => a.slug === 'company')!
       const team = ca.find((a) => a.slug === 'team')!
       expect(company).toMatchObject({ type: 'relation', multi: false, config: { relation: { targetObjectId: companies.id, inverseAttributeId: team.id } } })
       expect(team).toMatchObject({ type: 'relation', multi: true, config: { relation: { targetObjectId: people.id, inverseAttributeId: company.id } } })
-      expect(da.find((a) => a.slug === 'stage')!.options.map((o) => o.title)).toEqual(['Lead', 'In progress', 'Won', 'Lost'])
+      expect(da.find((a) => a.slug === 'stage')!.options.map((o) => [o.title, o.closed])).toEqual([['Lead', false], ['In progress', false], ['Won', true], ['Lost', true]])
       expect(da.find((a) => a.slug === 'value')!.config).toEqual({ currency: 'EUR' })
       expect(pa.find((a) => a.slug === 'email_addresses')).toMatchObject({ multi: true, unique: true, locked: true, standard: true })
       const dealViews = await s.views({ objectId: deals.id })
@@ -84,12 +85,34 @@ export function describeCrmStore(name: string, fresh: () => Promise<CrmStore>): 
       expect((await s.attribute(pa.find((a) => a.slug === 'linkedin')!.id))!.archivedAt).toEqual(AT)
     })
 
+    it('seeding an existing company adds the next step to deals; its own field, or its list’s, with that slug stays and is not doubled', async () => {
+      const s = await fresh()
+      const before = STANDARD_OBJECTS.map((o) => ({ ...o, attributes: o.attributes.filter((a) => a.slug !== 'next_step' && a.slug !== 'next_step_on') }))
+      await seedStandard(s, AT, before)
+      const deals = (await s.object('deals'))!
+      const own = { objectId: deals.id, listId: null, multi: false, unique: false, required: false, standard: false, locked: false, config: {} }
+      const [mine] = await s.addAttribute({ ...own, slug: 'next_step', title: 'Next step', type: 'select', options: [{ title: 'Call', color: null }] }, AT)
+      const list = await s.addList({ objectId: deals.id, slug: 'sales', title: 'Sales', visibility: 'team', sharedUserIds: [], sharedGroupIds: [], createdAt: AT, createdBy: ANNA })
+      await s.addAttribute({ ...own, objectId: null, listId: list.id, slug: 'next_step_on', title: 'Next step on', type: 'text', options: [] }, AT)
+      await seedStandard(s, later(1000))
+      const after = await s.attributes({ objectId: deals.id }, true)
+      expect(after.filter((a) => a.slug === 'next_step')).toEqual([mine])
+      expect(after.some((a) => a.slug === 'next_step_on')).toBe(false)
+
+      const t = await fresh()
+      await seedStandard(t, AT, before)
+      await seedStandard(t, later(1000))
+      await seedStandard(t, later(2000))
+      const added = (await t.attributes({ objectId: (await t.object('deals'))!.id })).filter((a) => a.slug.startsWith('next_step'))
+      expect(added.map((a) => [a.slug, a.title, a.type, a.standard]).sort()).toEqual([['next_step', 'Next step', 'text', true], ['next_step_on', 'Next step due', 'date', true]])
+    })
+
     it('attributes: one slug namespace per object and its lists; title, required and archive change; options are added, renamed, reordered, archived', async () => {
       const s = await fresh()
       const { deals } = await seeded(s)
       const base = { objectId: deals.id, listId: null, title: 'Source', type: 'select' as const, multi: false, unique: false, required: false, standard: false, locked: false, config: {}, options: [{ title: 'Referral', color: null }] }
       const [source] = await s.addAttribute({ ...base, slug: 'source' }, AT)
-      expect(source).toMatchObject({ slug: 'source', position: 7, archivedAt: null })
+      expect(source).toMatchObject({ slug: 'source', position: 9, archivedAt: null })
       await expect(s.addAttribute({ ...base, slug: 'stage' }, AT)).rejects.toThrow(/exists already/)
       const list = await s.addList({ objectId: deals.id, slug: 'sales', title: 'Sales', visibility: 'team', sharedUserIds: [], sharedGroupIds: [], createdAt: AT, createdBy: ANNA })
       await expect(s.addAttribute({ ...base, objectId: null, listId: list.id, slug: 'source' }, AT)).rejects.toThrow(/exists already/)
@@ -100,10 +123,14 @@ export function describeCrmStore(name: string, fresh: () => Promise<CrmStore>): 
       expect(await s.updateAttribute(source!.id, { title: 'Lead source', required: true })).toMatchObject({ title: 'Lead source', required: true })
       const web = await s.addOption(source!.id, { title: 'Website', color: 'blue' })
       expect(web.position).toBe(1)
+      expect([source!.options[0]!.closed, web.closed]).toEqual([false, false])
+      expect(await s.updateOption(web.id, { closed: true })).toMatchObject({ closed: true, title: 'Website', color: 'blue' })
+      expect((await s.updateOption(web.id, { title: 'Website' })).closed).toBe(true)
+      expect((await s.addOption(source!.id, { title: 'Done', color: null, closed: true })).closed).toBe(true)
       await expect(s.addOption(source!.id, { title: 'website', color: null })).rejects.toThrow(/already/)
       await s.updateOption(web.id, { position: -1, title: 'Web' })
       await s.updateOption(source!.options[0]!.id, { archivedAt: AT })
-      expect((await s.attribute(source!.id))!.options.map((o) => [o.title, o.archivedAt])).toEqual([['Web', null], ['Referral', AT]])
+      expect((await s.attribute(source!.id))!.options.map((o) => [o.title, o.archivedAt])).toEqual([['Web', null], ['Referral', AT], ['Done', null]])
       await s.updateAttribute(source!.id, { archivedAt: AT })
       expect((await s.attributes({ objectId: deals.id })).some((a) => a.id === source!.id)).toBe(false)
       expect((await s.attributes({ objectId: deals.id }, true)).some((a) => a.id === source!.id)).toBe(true)

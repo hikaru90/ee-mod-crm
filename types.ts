@@ -49,12 +49,13 @@ export const UNIQUE_TYPES: readonly AttributeType[] = ['text', 'number', 'email'
 export const OPTION_TYPES: readonly AttributeType[] = ['select', 'status']
 
 /** The types of the computed (system) attributes, read-only and never stored. */
-export const COMPUTED_TYPES = ['timestamp', 'number', 'strength', 'knows_best', 'pipelines'] as const
+export const COMPUTED_TYPES = ['timestamp', 'number', 'strength', 'knows_best', 'pipelines', 'attention'] as const
 export type ComputedType = (typeof COMPUTED_TYPES)[number]
 
 /**
  * The computed attributes, from the interaction ledger (signals.ts), on People and Companies;
- * `created_at` on every object (the record's own column), and `in_pipelines` (the lists with stages a
+ * `created_at` on every object (the record's own column), `attention` on Deals (what needs doing about
+ * the next step: attention.ts), and `in_pipelines` (the lists with stages a
  * record is in, with its stage there) on every object that has such a list. They are columns like any other, but have
  * no history and no actor. Only `created_at` can be filtered and sorted on (the ledger lives in the
  * core and cannot be joined: README "Gaps").
@@ -62,6 +63,7 @@ export type ComputedType = (typeof COMPUTED_TYPES)[number]
 export const SYSTEM_ATTRIBUTES = [
   { slug: 'created_at', titleKey: 'crm_system_created_at', type: 'timestamp', ledger: false },
   { slug: 'in_pipelines', titleKey: 'crm_system_in_pipelines', type: 'pipelines', ledger: false },
+  { slug: 'attention', titleKey: 'crm_system_attention', type: 'attention', ledger: false },
   { slug: 'last_interaction', titleKey: 'crm_system_last_interaction', type: 'timestamp', ledger: true },
   { slug: 'next_meeting', titleKey: 'crm_system_next_meeting', type: 'timestamp', ledger: true },
   { slug: 'interactions_30d', titleKey: 'crm_system_interactions_30d', type: 'number', ledger: true },
@@ -118,6 +120,8 @@ export type AttributeOption = {
   title: string
   /** A colour token for the renderer (`gray`, `blue` …) or null. */
   color: string | null
+  /** A stage nothing more is done in (won, lost): a deal there shows no status (attention.ts). An admin's setting, never read from the title. */
+  closed: boolean
   /** Order (stages left to right). */
   position: number
   archivedAt: Date | null
@@ -347,20 +351,23 @@ export type StandardAttribute = {
   required?: boolean
   locked?: boolean
   currency?: string
-  options?: Array<{ title: string; color: string | null }>
+  options?: NewOption[]
   /** relation: the other object's slug and the inverse attribute's slug there. */
   relation?: { object: string; inverse: string }
 }
 export type StandardView = { object: string; title: string; kind: ViewKind; columns: string[]; groupBy?: string; sumAttribute?: string }
 
+/** An option to create; `closed` left out: open. */
+export type NewOption = { title: string; color: string | null; closed?: boolean }
+
 export type NewAttribute = Omit<Attribute, 'id' | 'createdAt' | 'options' | 'archivedAt' | 'position'> & {
-  options: Array<{ title: string; color: string | null }>
+  options: NewOption[]
   /** Where it goes among its siblings; default after the last (seeding passes the standard order). */
   position?: number
 }
 
 export type AttributePatch = { title?: string; required?: boolean; archivedAt?: Date | null }
-export type OptionPatch = { title?: string; color?: string | null; position?: number; archivedAt?: Date | null }
+export type OptionPatch = { title?: string; color?: string | null; closed?: boolean; position?: number; archivedAt?: Date | null }
 
 /** One attribute's change on one target, applied atomically with the rest of a batch. */
 export type ValueChange = {
@@ -419,7 +426,7 @@ export type CrmStore = {
   /** One attribute; a relation pair is two (`inverse` is the other side, its config pointing back). Throws on a taken slug. */
   addAttribute(a: NewAttribute, at: Date, inverse?: NewAttribute): Promise<Attribute[]>
   updateAttribute(id: string, patch: AttributePatch): Promise<Attribute>
-  addOption(attributeId: string, option: { title: string; color: string | null }): Promise<AttributeOption>
+  addOption(attributeId: string, option: NewOption): Promise<AttributeOption>
   updateOption(optionId: string, patch: OptionPatch): Promise<AttributeOption>
 
   // records and values

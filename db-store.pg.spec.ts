@@ -139,6 +139,59 @@ describe.skipIf(!url)('CRM store (Postgres, module role)', () => {
     expect(rows[0]!.columns).toEqual([{ attribute: 'name', width: 200 }, { attribute: 'in_pipelines', width: null }, { attribute: 'company', width: 200 }])
   })
 
+  it('0006_deal_next_step: the standard Won and Lost are closed, the next step gets its place, the deals views that came with the CRM show the status', async () => {
+    const migration = readFileSync(new URL('./migrations/0006_deal_next_step.sql', import.meta.url), 'utf8').split('--> statement-breakpoint')
+    const reset = async () => {
+      await sql`TRUNCATE object, list, attribute, attribute_option, record, list_entry, value, view, note, sync_source, sync_link CASCADE`
+      const [d] = await sql`INSERT INTO object (slug, singular, plural) VALUES ('deals', 'Deal', 'Deals') RETURNING id`
+      return d!.id as string
+    }
+    const attribute = async (object: string | null, slug: string, type: string, position: number, standard: boolean, list: string | null = null) =>
+      (await sql`INSERT INTO attribute (object_id, list_id, slug, title, type, standard, position, created_at) VALUES (${object}, ${list}, ${slug}, ${slug}, ${type}, ${standard}, ${position}, now()) RETURNING id`)[0]!.id as string
+    const option = (attributeId: string, title: string) => sql`INSERT INTO attribute_option (attribute_id, title, position) VALUES (${attributeId}, ${title}, 0)`
+    const view = (object: string, title: string, kind: string, owner: string, columns: string[]) =>
+      sql`INSERT INTO view (object_id, title, kind, columns, visibility, owner_id, position, created_at, updated_at) VALUES (${object}, ${title}, ${kind}, ${sql.json(columns.map((x) => ({ attribute: x, width: 200 })))}, 'shared', ${owner}, 0, now(), now())`
+    const columns = async () => Object.fromEntries((await sql<{ title: string; columns: Array<{ attribute: string; width: number | null }> }[]>`SELECT title, columns FROM view`).map((v) => [v.title, v.columns.map((x) => x.attribute).join(' ')]))
+    // The column itself is there since beforeAll: the statements after it run on what a company has.
+    const run = async () => { for (const s of migration.slice(1)) await sql.unsafe(s) }
+
+    let d = await reset()
+    await attribute(d, 'name', 'text', 0, true)
+    const stage = await attribute(d, 'stage', 'status', 1, true)
+    await attribute(d, 'owner', 'member', 2, true)
+    const phase = await attribute(d, 'phase', 'status', 7, false)
+    for (const t of ['Lead', 'Won', 'Lost', 'Won again']) await option(stage, t)
+    await option(phase, 'Won')
+    await view(d, 'table', 'table', 'system', ['name', 'stage', 'owner'])
+    await view(d, 'stageless', 'table', 'system', ['name', 'owner'])
+    await view(d, 'bare', 'table', 'system', ['owner'])
+    await view(d, 'has', 'table', 'system', ['name', 'attention', 'stage'])
+    await view(d, 'board', 'board', 'system', ['name', 'value'])
+    await view(d, 'own', 'table', 'anna', ['name', 'stage'])
+    await run()
+    expect((await sql`SELECT a.slug, x.title FROM attribute_option x JOIN attribute a ON a.id = x.attribute_id WHERE x.closed ORDER BY x.title`).map((r) => [r.slug, r.title])).toEqual([['stage', 'Lost'], ['stage', 'Won']])
+    expect((await sql`SELECT slug, position FROM attribute ORDER BY position`).map((r) => [r.slug, r.position])).toEqual([['name', 0], ['stage', 1], ['owner', 4], ['phase', 9]])
+    expect(await columns()).toEqual({
+      table: 'name stage attention next_step next_step_on owner',
+      stageless: 'name attention next_step next_step_on owner',
+      bare: 'attention next_step next_step_on owner',
+      has: 'name attention stage next_step next_step_on',
+      board: 'name attention value',
+      own: 'name stage',
+    })
+    expect((await sql`SELECT columns FROM view WHERE title = 'board'`)[0]!.columns).toEqual([{ attribute: 'name', width: 200 }, { attribute: 'attention', width: null }, { attribute: 'value', width: 200 }])
+
+    // Fields of the company's own with those slugs: their columns are not added.
+    d = await reset()
+    await attribute(d, 'stage', 'status', 1, true)
+    await attribute(d, 'next_step', 'select', 7, false)
+    const [l] = await sql`INSERT INTO list (object_id, slug, title, visibility, created_at, created_by_kind) VALUES (${d}, 'sales', 'Sales', 'team', now(), 'system') RETURNING id`
+    await attribute(null, 'next_step_on', 'date', 0, false, l!.id as string)
+    await view(d, 'table', 'table', 'system', ['name', 'stage'])
+    await run()
+    expect(await columns()).toEqual({ table: 'name stage attention' })
+  })
+
   describeCrmStore('Postgres', async () => {
     await sql`TRUNCATE object, list, attribute, attribute_option, record, list_entry, value, view, note, sync_source, sync_link CASCADE`
     return new PgCrmStore(sql)

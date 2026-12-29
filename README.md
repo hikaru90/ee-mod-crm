@@ -18,7 +18,7 @@ toolbar and record page) and are clients of the tools only.
 |---|---|---|
 | `object` | a kind of record | `slug` (unique, immutable), `singular`, `plural`, `standard` |
 | `attribute` | a typed field of an object **or** of a list (a list attribute) | `object_id` xor `list_id`, `slug` (one namespace per object with its lists' attributes, immutable), `title`, `type`, `multi`, `unique`, `required`, `standard`, `locked`, `config` (currency; relation: target object + inverse attribute), `position`, `archived_at` |
-| `attribute_option` | select choices, status stages (archived, never deleted) | `attribute_id`, `title` (unique per attribute, case-insensitive), `color`, `position`, `archived_at` |
+| `attribute_option` | select choices, status stages (archived, never deleted) | `attribute_id`, `title` (unique per attribute, case-insensitive), `color`, `closed` (a stage nothing more is done in, `0006_deal_next_step.sql`), `position`, `archived_at` |
 | `record` | one person, company, deal … | `object_id`, `brain_entity_id`, `anchor_checked_at`, `anchor_error`, `created_at`, `created_by_kind/id` |
 | `list` | a process over records of one object | `object_id`, `slug` (unique), `title`, `visibility` (team / private), `shared_user_ids`, `shared_group_ids`, `created_by_kind/id` |
 | `list_entry` | a record in a list (once per list) | `list_id`, `record_id`, `created_by_kind/id` |
@@ -39,7 +39,7 @@ value pointing at it.
   brought back): People (`name`, `email_addresses` multi unique, `phone_numbers`, `job_title`,
   `company`, `description`, `linkedin`, `deals`), Companies (`name`, `domains` multi unique,
   `description`, `categories`, `team`, `deals`, `linkedin`), Deals (`name`*, `stage`* status Lead / In
-  progress / Won / Lost, `owner` member, `value` currency EUR, `close_date`, `associated_company`,
+  progress / Won / Lost (the last two closed), `next_step` text, `next_step_on` date, `owner` member, `value` currency EUR, `close_date`, `associated_company`,
   `associated_people`). Views: All people, All companies, All deals, Deals by stage (board).
 - **Custom objects** are data-ready (`store.addObject`); there is no tool to create one yet.
 - **Types**: text, number, currency, date, checkbox, select, status, member, relation, email, phone,
@@ -95,6 +95,15 @@ sync's values "Contacts" or "Email".
   `crm.attribute_update`, or under Fields.
 - `in_pipelines` (computed, on every object with a pipeline the viewer sees): the pipelines a record is in and
   its stage in each, a column of the People and Companies tables and a highlight on the record page.
+- `attention` (computed, deals only; `attention.ts`), titled "Status": what needs doing about the next step, as a
+  coloured label with its text. In this order: **Overdue** (red, `next_step_on` before today), **Due today**
+  (orange), **No next step** (yellow, `next_step` empty); none when the deal is fine or its stage is closed.
+  Today is the calendar day where the person asking lives (`timeOf(ctx).zoneOf`, else the company's zone).
+  Which stages are **closed** is a setting per stage (`closed` in `crm.attribute_create` / `crm.attribute_update`,
+  a tick under Fields), never read from the title; Won and Lost come closed. A column of the deals table, on the
+  board's cards, a highlight on the record page and in the CSV export; not filtered or sorted on (filter
+  `next_step_on`). A company's own field with the slug `next_step` / `next_step_on` and another type is left alone
+  and not read; one with the slug `attention` takes the computed one's place.
 - List visibility (Contacts' model, on the list): `team` (every member) or `private` (its creator,
   admins, and the people and member groups it is shared with). Records are company-wide, as in Attio.
   List settings and list attributes: its creator or an admin. Object attributes: admins.
@@ -131,7 +140,8 @@ and its team's addresses (People on `team`). Each exchange counts once per recor
 - `knows_best`: members by touches (then the latest), at most three, names through privacy mode.
 
 They are columns like any other, but have no history and cannot be filtered or sorted on (see Gaps).
-`created_at` is computed from the record and filters and sorts.
+`created_at` is computed from the record and filters and sorts. `in_pipelines` and `attention` (Lists, entries,
+views) are computed too, not from the ledger.
 
 ### Sync with Contacts and Email (`sync.ts`)
 
@@ -275,6 +285,7 @@ plan lives); an action refused so shows the same, never a crash.
 | `anchor.ts` | anchoring records to company-brain entities |
 | `sync.ts`, `company.ts` | the sync with Contacts and Email's audience (reconcile, pass); a person's company from their address |
 | `sync-fakes.ts` | test support: Contacts' `contacts.sync` port and Email's audience in memory |
+| `attention.ts` | a deal's status hint from its next step, and the calendar day it is read on |
 | `csv.ts` | CSV in (the Contacts parser) and out |
 | `db-store.ts`, `memory-store.ts`, `store-contract.ts` | the two stores and their one contract spec |
 | `colors.ts` | the option colours and what a new stage gets |

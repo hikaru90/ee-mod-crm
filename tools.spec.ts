@@ -38,6 +38,8 @@ bindTestHost()
 let store: InMemoryCrmStore
 let emitted: Array<{ type: CrmEvent; payload: Record<string, unknown> }>
 let plan: boolean
+let now: Date
+let zones: Record<string, string>
 let ledger: ReturnType<typeof memoryInteractions>
 let brainMerges: Array<[string, string, string]>
 let tools: Map<string, ToolDescriptor>
@@ -48,10 +50,12 @@ beforeEach(async () => {
   await seedStandard(store, daysAgo(100))
   emitted = []
   plan = true
+  now = NOW
+  zones = {}
   ledger = memoryInteractions({ normalizeDomain })
   brainMerges = []
   const deps: CrmDeps = {
-    now: () => NOW,
+    now: () => now,
     store,
     emit: async (type, payload) => void emitted.push({ type, payload }),
     planIncludes: async () => plan,
@@ -69,6 +73,7 @@ beforeEach(async () => {
       groups: async () => [{ id: 'g-sales', name: 'Sales', memberIds: ['ben'] }],
       privacy: async (viewerId) => privacyFor(viewerId),
     },
+    zoneOf: async (id) => zones[id] ?? 'Europe/Berlin',
     summaryOf: (keys, now) => ledger.summaryOf(keys, now),
     mergeBrainEntities: async (call, fromId, intoId) => void brainMerges.push([call.principal.id, fromId, intoId]),
     sync: fakePorts(null, (audience = memoryAudience(() => NOW))),
@@ -275,7 +280,7 @@ describe('the computed attributes from the interaction ledger', () => {
     expect(acme.record.values.interactions_90d[0].value).toBe(3)
     // Deals have no ledger attributes; the ledger is not asked when no computed ledger column is.
     const deals = await run('crm.attributes_list', ANNA, { object: 'deals' })
-    expect(deals.attributes.filter((a: { computed: boolean }) => a.computed).map((a: { slug: string }) => a.slug)).toEqual(['created_at'])
+    expect(deals.attributes.filter((a: { computed: boolean }) => a.computed).map((a: { slug: string }) => a.slug)).toEqual(['created_at', 'attention'])
   })
 })
 
@@ -348,6 +353,61 @@ describe('lists and pipelines', () => {
     expect((await run('crm.record_get', BEN, { recordId: p.record.id })).record.values.in_pipelines[0].value).toMatchObject([{ list: 'sales', stage: { title: 'Offer', color: 'purple' } }])
     expect((await run('crm.export_csv', BEN, { object: 'people', attributes: ['name', 'in_pipelines'] })).csv).toContain('Sales: Offer')
     await refused(run('crm.records_query', ANNA, { object: 'people', filter: { in_pipelines: 'Offer' } }), 'invalid_input', /Query the list itself/)
+  })
+
+  it('attention: what a deal needs, from its next step and the caller’s day; none when fine or closed; shown everywhere, not filtered', async () => {
+    const deal = (name: string, values: Record<string, unknown>) => run('crm.record_create', ANNA, { object: 'deals', values: { name, stage: 'Lead', ...values } })
+    await deal('a late', { next_step: 'Call', next_step_on: '2026-12-14' })
+    await deal('b today', { next_step: 'Call', next_step_on: '2026-12-15' })
+    await deal('c fine', { next_step: 'Call', next_step_on: '2026-12-16' })
+    const none = await deal('d none', {})
+    const won = await deal('e won', { stage: 'Won', next_step_on: '2026-12-01' })
+    const read = async (c: ToolContext) => (await run('crm.records_query', c, { object: 'deals', attributes: ['attention'], sorts: [{ attribute: 'name', direction: 'asc' }] })).rows.map((r: { record: { values: { attention: Array<{ value: { optionId: string } | null }> } } }) => r.record.values.attention[0]!.value?.optionId ?? null)
+    expect(await read(ANNA)).toEqual(['overdue', 'due_today', null, 'no_next_step', null])
+    expect((await run('crm.record_get', COWORKER, { recordId: none.record.id })).record.values.attention).toEqual([{ value: { optionId: 'no_next_step', title: 'No next step', color: 'yellow' }, setBy: { kind: 'system', id: null, name: null }, setAt: null }])
+    // 23:30 UTC on the 15th is the 16th in Berlin, still the 15th in New York.
+    now = new Date('2026-12-15T23:30:00.000Z')
+    zones = { ben: 'America/New_York' }
+    expect(await read(ANNA)).toEqual(['overdue', 'overdue', 'due_today', 'no_next_step', null])
+    expect(await read(BEN)).toEqual(['overdue', 'due_today', null, 'no_next_step', null])
+
+    const attrs = async (object: string) => (await run('crm.attributes_list', ANNA, { object })).attributes as Array<{ slug: string; title: string; computed: boolean; options: Array<{ id: string; title: string; color: string; closed: boolean }> }>
+    expect((await attrs('deals')).find((a) => a.slug === 'attention')).toMatchObject({ title: 'Status', computed: true, filterOps: [], sortable: false, options: [{ id: 'overdue', title: 'Overdue', color: 'red' }, { id: 'due_today', title: 'Due today', color: 'orange' }, { id: 'no_next_step', title: 'No next step', color: 'yellow' }] })
+    for (const o of ['people', 'companies']) expect((await attrs(o)).some((a) => a.slug === 'attention')).toBe(false)
+    const views = (await run('crm.views_list', ANNA, { object: 'deals' })).views as Array<{ id: string; kind: string; columns: Array<{ attribute: string }> }>
+    expect(views.map((v) => v.columns.map((x) => x.attribute))).toEqual([['name', 'stage', 'attention', 'next_step', 'next_step_on', 'owner', 'value', 'close_date', 'associated_company'], ['name', 'attention', 'value', 'owner', 'associated_company']])
+    const { csv } = await run('crm.export_csv', ANNA, { viewId: views[0]!.id })
+    expect(csv.split('\r\n')[0]).toContain('Deal stage,Status,Next step,Next step due')
+    expect(csv).toContain('a late,Lead,Overdue,Call,2026-12-14')
+    expect(csv).toContain('e won,Won,,,2026-12-01')
+    await refused(run('crm.records_query', ANNA, { object: 'deals', filter: { attention: 'overdue' } }), 'invalid_input', /Filter next_step_on instead/)
+    await refused(run('crm.records_query', ANNA, { object: 'deals', sorts: [{ attribute: 'attention', direction: 'asc' }] }), 'invalid_input', /Filter next_step_on instead/)
+    await refused(run('crm.record_update', ANNA, { recordId: won.record.id, values: { attention: 'overdue' } }), 'invalid_input', /computed/)
+
+    // Closed is a setting of the stage, whatever its title.
+    const stage = (await attrs('deals')).find((a) => a.slug === 'stage')! as unknown as { id: string; options: Array<{ id: string; title: string; closed: boolean }> }
+    expect(stage.options.map((o) => [o.title, o.closed])).toEqual([['Lead', false], ['In progress', false], ['Won', true], ['Lost', true]])
+    const upd = await run('crm.attribute_update', ADA, { attributeId: stage.id, options: { add: [{ title: 'Parked', closed: true }], update: [{ id: stage.options[0]!.id, closed: true }, { id: stage.options[2]!.id, closed: false }] } })
+    expect(upd.attribute.options.map((o: { closed: boolean }) => o.closed)).toEqual([true, false, false, true, true])
+    expect(await read(ANNA)).toEqual([null, null, null, null, 'overdue'])
+  })
+
+  it('attention gives way to a field of the company’s own that had the slug first, on deals or in a list over them', async () => {
+    const deals = (await store.object('deals'))!
+    const own = { listId: null, objectId: deals.id, title: 'Attention', type: 'text' as const, multi: false, unique: false, required: false, standard: false, locked: false, config: {}, options: [] }
+    const sales = await run('crm.list_create', ANNA, { title: 'Sales', object: 'deals' })
+    const d = await run('crm.record_create', ANNA, { object: 'deals', values: { name: 'Big', stage: 'Lead' } })
+    const [inList] = await store.addAttribute({ ...own, objectId: null, listId: sales.list.id, slug: 'attention' }, NOW)
+    const added = await run('crm.list_entry_add', ANNA, { listId: 'sales', recordId: d.record.id, values: { attention: 'mine' } })
+    expect((await run('crm.attributes_list', ANNA, { list: 'sales' })).attributes.filter((a: { slug: string }) => a.slug === 'attention')).toHaveLength(1)
+    expect((await run('crm.records_query', ANNA, { list: 'sales', filter: { attention: 'mine' } })).rows[0].entry.id).toBe(added.entry.id)
+    expect(inList!.slug).toBe('attention')
+
+    await store.deleteList(sales.list.id)
+    await store.addAttribute({ ...own, slug: 'attention' }, NOW)
+    await run('crm.record_update', ANNA, { recordId: d.record.id, values: { attention: 'ours' } })
+    expect((await run('crm.records_query', ANNA, { object: 'deals', filter: { attention: 'ours' } })).rows[0].record.values.attention[0]).toMatchObject({ value: 'ours', setBy: { id: 'anna' } })
+    expect((await run('crm.attributes_list', ANNA, { object: 'deals' })).attributes.filter((a: { slug: string }) => a.slug === 'attention')).toHaveLength(1)
   })
 
   it('a private list is seen by its creator, admins and whom it is shared with (people and groups); only they manage it', async () => {

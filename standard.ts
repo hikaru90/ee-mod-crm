@@ -10,6 +10,9 @@ import type { StandardObject, StandardView } from './types'
  *  - People.company (one) ↔ Companies.team (many)
  *  - Deals.associated_company (one) ↔ Companies.deals (many)
  *  - Deals.associated_people (many) ↔ People.deals (many)
+ *
+ * A deal's next step (text and due day) is what its status hint reads (attention.ts); the stages Won and
+ * Lost come closed: a deal there shows none.
  */
 export const STANDARD_OBJECTS: readonly StandardObject[] = [
   {
@@ -55,10 +58,12 @@ export const STANDARD_OBJECTS: readonly StandardObject[] = [
         options: [
           { title: 'Lead', color: 'gray' },
           { title: 'In progress', color: 'blue' },
-          { title: 'Won', color: 'green' },
-          { title: 'Lost', color: 'pink' },
+          { title: 'Won', color: 'green', closed: true },
+          { title: 'Lost', color: 'pink', closed: true },
         ],
       },
+      { slug: 'next_step', title: 'Next step', type: 'text' },
+      { slug: 'next_step_on', title: 'Next step due', type: 'date' },
       { slug: 'owner', title: 'Deal owner', type: 'member' },
       { slug: 'value', title: 'Deal value', type: 'currency', currency: 'EUR' },
       { slug: 'close_date', title: 'Close date', type: 'date' },
@@ -72,8 +77,8 @@ export const STANDARD_OBJECTS: readonly StandardObject[] = [
 export const STANDARD_VIEWS: readonly StandardView[] = [
   { object: 'people', title: 'All people', kind: 'table', columns: ['name', 'in_pipelines', 'email_addresses', 'company', 'job_title', 'last_interaction', 'strength', 'knows_best'] },
   { object: 'companies', title: 'All companies', kind: 'table', columns: ['name', 'in_pipelines', 'domains', 'categories', 'team', 'last_interaction', 'strength'] },
-  { object: 'deals', title: 'All deals', kind: 'table', columns: ['name', 'stage', 'owner', 'value', 'close_date', 'associated_company'] },
-  { object: 'deals', title: 'Deals by stage', kind: 'board', groupBy: 'stage', sumAttribute: 'value', columns: ['name', 'value', 'owner', 'associated_company'] },
+  { object: 'deals', title: 'All deals', kind: 'table', columns: ['name', 'stage', 'attention', 'next_step', 'next_step_on', 'owner', 'value', 'close_date', 'associated_company'] },
+  { object: 'deals', title: 'Deals by stage', kind: 'board', groupBy: 'stage', sumAttribute: 'value', columns: ['name', 'attention', 'value', 'owner', 'associated_company'] },
 ]
 
 /** The attribute that names a record of an object, and the ones that key it (display name, search, anchoring). */

@@ -1,4 +1,5 @@
 import { INTERACTION_SUMMARY_MAX_KEYS, type InteractionKeySummary, type InteractionSummaryKey, type ModulePrivacyView } from 'eigen-sdk/official'
+import { ATTENTION_OBJECT, attentionOf, nextStepOf, type Attention } from './attention'
 import { signalsFrom, type RecordSignals } from './signals'
 import { IDENTITY_SLUGS, NAME_SLUG } from './standard'
 import {
@@ -28,7 +29,8 @@ import {
  *   computed: created_at, last_interaction, next_meeting → ISO date-time | null;
  *             interactions_30d, interactions_90d → number; strength → { score, band };
  *             knows_best → [{ memberId, name, count, lastAt }] (as one value);
- *             in_pipelines → [{ listId, list, listTitle, entryId, stage: { optionId, title, color } | null }] (as one value)
+ *             in_pipelines → [{ listId, list, listTitle, entryId, stage: { optionId, title, color } | null }] (as one value);
+ *             attention (deals) → { optionId: overdue | due_today | no_next_step, title, color } | null
  */
 
 export type ActorWire = { kind: Actor['kind']; id: string | null; name: string | null }
@@ -77,6 +79,9 @@ export function namesFrom(
 /** One pipeline (a list with stages) a record is in, and its stage there (null: none yet). */
 export type PipelineWire = { listId: string; list: string; listTitle: string; entryId: string; stage: { optionId: string; title: string; color: string | null } | null }
 
+/** A deal's status hint, shaped like a select's value. */
+export type AttentionWire = { optionId: Attention; title: string; color: string }
+
 export type HydrateIo = {
   store: CrmStore
   names: Names
@@ -85,6 +90,9 @@ export type HydrateIo = {
   summaryOf: (keys: InteractionSummaryKey[], now: Date) => Promise<InteractionKeySummary[]>
   /** The pipelines each record is in, as far as the viewer sees them (record id → its pipelines). */
   pipelinesOf: (object: CrmObject, recordIds: readonly string[]) => Promise<Map<string, PipelineWire[]>>
+  /** Today where the viewer lives (YYYY-MM-DD), and a status hint in the viewer's words: asked only for deals. */
+  today: () => Promise<string>
+  attentionWire: (a: Attention) => Promise<AttentionWire>
 }
 
 const LEDGER_SLUGS = new Set<string>(SYSTEM_ATTRIBUTES.filter((a) => a.ledger).map((a) => a.slug))
@@ -181,9 +189,11 @@ export async function signalsOf(io: HydrateIo, object: CrmObject, records: reado
   return out
 }
 
+/** A computed attribute's one value: the CRM's own, never set by anyone. */
+const computed = (value: unknown): ValueWire[] => [{ value, setBy: { kind: 'system', id: null, name: null }, setAt: null }]
+
 function computedValues(slugs: ReadonlySet<string> | null, r: CrmRecord, s: RecordSignals | undefined, names: Names, pipelines: PipelineWire[] | null): Record<string, ValueWire[]> {
-  const sys: ActorWire = { kind: 'system', id: null, name: null }
-  const one = (value: unknown): ValueWire[] => [{ value, setBy: sys, setAt: null }]
+  const one = computed
   const out: Record<string, ValueWire[]> = {}
   const want = (slug: string) => !slugs || slugs.has(slug)
   if (want('created_at')) out.created_at = one(r.createdAt.toISOString())
@@ -223,8 +233,13 @@ export async function hydrate(
 
   const pipelines = !include || include.has('in_pipelines') ? await io.pipelinesOf(object, records.map((r) => r.id)) : null
 
+  const wantAttention = object.slug === ATTENTION_OBJECT && (!include || include.has('attention'))
+  const today = wantAttention ? await io.today() : null
+
   const out = new Map<string, RecordWire>()
   for (const r of records) {
+    const mine = recordValues.filter((v) => v.recordId === r.id)
+    const attention = today === null ? null : attentionOf(nextStepOf(attrs, mine), today)
     out.set(r.id, {
       id: r.id,
       object: object.slug,
@@ -234,8 +249,10 @@ export async function hydrate(
       createdAt: r.createdAt.toISOString(),
       createdBy: io.names.actor(r.createdBy),
       values: {
-        ...valuesOf(attrs, recordValues.filter((v) => v.recordId === r.id), related, io.names, include),
         ...computedValues(include, r, signals.get(r.id), io.names, pipelines ? (pipelines.get(r.id) ?? []) : null),
+        ...(wantAttention ? { attention: computed(attention && (await io.attentionWire(attention))) } : {}),
+        // Last: a field of the company's own that has a computed one's slug (it was there first) keeps it.
+        ...valuesOf(attrs, mine, related, io.names, include),
       },
     })
   }

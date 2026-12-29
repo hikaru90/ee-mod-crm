@@ -59,6 +59,7 @@ export async function testCrm(): Promise<TestCrm> {
       groups: async () => [],
       privacy: async () => privacy,
     },
+    zoneOf: async () => 'Europe/Berlin',
     summaryOf: (keys, now) => ledger.summaryOf(keys, now),
     mergeBrainEntities: async () => {},
     sync: fakePorts(null, memoryAudience(() => NOW)),

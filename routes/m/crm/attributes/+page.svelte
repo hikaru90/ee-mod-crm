@@ -4,6 +4,7 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import { Button, Checkbox, docTitle, enhance, ErrorNotice, Input, Label, NativeSelect, PageFrame, PageHeader, RECORD_COLORS, RECORD_TONE, resolve, Textarea, type PageProps, Heading, PillTabs } from 'eigen-sdk/official/ui'
+  import { ATTENTION_OBJECT } from '../../../../attention'
   import { stageColors } from '../../../../colors'
   import PlanGate from '../../../../components/plan-gate.svelte'
   import { toneOf } from '../../../../ui/mapper'
@@ -62,6 +63,8 @@
     }
     return labels[c]?.() ?? c
   }
+  /** Where a closed stage means something: the stages of a deal (its status hint, attention.ts). */
+  const closable = (a: AttributeWire) => !crm?.list && crm?.object.slug === ATTENTION_OBJECT && a.type === 'status'
   const hasOptions = (a: AttributeWire) => a.type === 'select' || a.type === 'status'
   const backHref = $derived(crm ? `${resolve('/m/crm')}?${crm.list ? `list=${encodeURIComponent(crm.list.slug)}` : `object=${encodeURIComponent(crm.object.slug)}`}` : resolve('/m/crm'))
   /** Counts the add form's resets (SvelteKit resets it after a field was added): its ticks start empty again. */
@@ -150,6 +153,13 @@
                         <NativeSelect name="color" size="xs" value={toneOf(o.color)} aria-label={m.crm_option_color()}>
                           {#each RECORD_COLORS as c (c)}<option value={c}>{colorLabel(c)}</option>{/each}
                         </NativeSelect>
+                        {#if closable(a)}
+                          <input type="hidden" name="closable" value="1" />
+                          <div class="flex items-center gap-2">
+                            <Checkbox id={`closed-${o.id}`} name="closed" checked={o.closed} />
+                            <Label for={`closed-${o.id}`} class="text-xs">{m.crm_option_closed()}</Label>
+                          </div>
+                        {/if}
                         <Button type="submit" size="xs" variant="outline">{m.crm_save()}</Button>
                       </form>
                       {#each [{ other: prev, up: true }, { other: next, up: false }] as move (move.up)}
@@ -175,6 +185,7 @@
                       </form>
                     {:else}
                       <span>{o.title}</span>
+                      {#if closable(a) && o.closed}<span class="text-xs text-muted-foreground">{m.crm_option_closed()}</span>{/if}
                     {/if}
                     {#if o.archived}<span class="text-xs text-muted-foreground">{m.crm_field_archived()}</span>{/if}
                   </li>

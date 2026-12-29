@@ -8,7 +8,7 @@ import type { AttributesWire, ListWire, ObjectWire } from '../../../../ui/wire'
  * /m/crm/attributes: the fields of an object (`?object=<slug>`, admins change them: they are the whole
  * company's) or of a list (`?list=<slug>`, its creator or an admin): add, rename, require, archive and
  * restore; the choices of a select and the stages of a status: add, rename, recolour, reorder,
- * archive. Every form is one crm.attribute_* tool run as the signed-in member.
+ * mark a deal's stage closed, archive. Every form is one crm.attribute_* tool run as the signed-in member.
  */
 
 export const load = (async ({ locals, url, request }) => {
@@ -80,7 +80,7 @@ export const actions = {
         change = { options: { add: [{ title: field(f, 'optionTitle'), ...(color ? { color } : {}) }] } }
         break
       case 'optionUpdate':
-        change = { options: { update: [{ id: optionId, title: field(f, 'optionTitle'), ...(color ? { color } : {}) }] } }
+        change = { options: { update: [{ id: optionId, title: field(f, 'optionTitle'), ...(color ? { color } : {}), ...(field(f, 'closable') ? { closed: field(f, 'closed') === 'on' } : {}) }] } }
         break
       case 'optionSwap':
         // Moving one place up or down: the two options trade positions.

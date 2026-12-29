@@ -86,10 +86,12 @@ type Resolved = { on: 'record' | 'entry'; attribute: Attribute } | { on: 'create
 function resolve(scope: QueryScope, slug: string): Resolved {
   if (slug === 'created_at') return { on: 'created_at', attribute: null }
   if (slug === 'in_pipelines') throw new QueryError('in_pipelines is computed from the lists: it can be shown as a column, not filtered or sorted on. Query the list itself (list) to filter by its stage.')
-  if (SYSTEM_SLUGS.has(slug))
+  const own = scope.recordAttributes.find((a) => a.slug === slug)
+  if (slug === 'attention' && !own && !scope.entryAttributes.some((a) => a.slug === slug))
+    throw new QueryError('attention is computed from the next step: it can be shown as a column, not filtered or sorted on. Filter next_step_on instead ({"next_step_on":{"$lt":"YYYY-MM-DD"}} with today for overdue), or {"next_step":{"$not_empty":false}} for no next step.')
+  if (SYSTEM_SLUGS.has(slug) && slug !== 'attention')
     throw new QueryError(`${slug} is computed from the interaction ledger: it can be shown as a column, not filtered or sorted on.`)
-  const r = scope.recordAttributes.find((a) => a.slug === slug)
-  if (r) return { on: 'record', attribute: r }
+  if (own) return { on: 'record', attribute: own }
   const e = scope.list ? scope.entryAttributes.find((a) => a.slug === slug) : undefined
   if (e) return { on: 'entry', attribute: e }
   const where = scope.list ? `${scope.object.plural} or the list ${scope.list.title}` : scope.object.plural

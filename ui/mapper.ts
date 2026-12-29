@@ -12,7 +12,7 @@ import type {
   ViewState,
 } from 'eigen-sdk/official/ui'
 import type { FilterInput } from '../types'
-import { lensTarget, type AttributeWire, type PipelineWire, type Lens, type MemberWire, type QueryRowWire, type ValueWire, type ViewWire } from './wire'
+import { lensTarget, type AttentionWire, type AttributeWire, type PipelineWire, type Lens, type MemberWire, type QueryRowWire, type ValueWire, type ViewWire } from './wire'
 
 /**
  * The CRM's tools on the core's records UI (plan/phase-crm.md C2), both ways, pure: attributes,
@@ -26,8 +26,8 @@ import { lensTarget, type AttributeWire, type PipelineWire, type Lens, type Memb
  * saved view keeps it as its first column.
  */
 
-/** The ledger's computed attributes: the record page's highlights (observations, never a judgment). */
-export const HIGHLIGHT_SLUGS: ReadonlySet<string> = new Set(['in_pipelines', 'last_interaction', 'next_meeting', 'interactions_30d', 'interactions_90d', 'strength', 'knows_best'])
+/** The computed attributes (from the ledger, the lists, the next step): the record page's highlights (observations, never a judgment). */
+export const HIGHLIGHT_SLUGS: ReadonlySet<string> = new Set(['attention', 'in_pipelines', 'last_interaction', 'next_meeting', 'interactions_30d', 'interactions_90d', 'strength', 'knows_best'])
 /** What the strength line reads besides the score: shown with it, so they are always asked for with it. */
 export const STRENGTH_FACTS = ['interactions_90d', 'last_interaction'] as const
 export const NAME_SLUG = 'name'
@@ -83,6 +83,9 @@ export function kitAttribute(a: AttributeWire, words: Pick<MapperWords, 'archive
       // The stage in each pipeline: every stage of the pipelines the viewer sees is one of its options.
       case 'in_pipelines':
         return { ...base, type: 'select', config: { options, multiple: true } }
+      // A deal's status hint: at most one of its options, always with its text.
+      case 'attention':
+        return { ...base, type: 'select', config: { options, multiple: false } }
       case 'strength':
       case 'knows_best':
         return { ...base, type: 'text', config: {} }
@@ -165,6 +168,7 @@ export function kitValue(a: AttributeWire, values: readonly ValueWire[] | undefi
       return people.length ? people.map((p) => words.knowsBest({ name: p.name ?? words.unknownMember, count: p.count })).join(', ') : null
     }
     if (a.slug === 'in_pipelines') return ((first ?? []) as PipelineWire[]).flatMap((p) => (p.stage ? [p.stage.optionId] : []))
+    if (a.slug === 'attention') return first ? [(first as AttentionWire).optionId] : []
     if (a.slug === 'strength') throw new Error('crm: strength is read with its facts (kitRow)')
     return (first ?? null) as RecordValue
   }

@@ -132,6 +132,18 @@ describe('rows and values', () => {
     expect(toCrmView({ ...shown, columns: shown.columns.slice(1) }, attrs, null, view.columns).columns.map((c) => c.attribute)).not.toContain('in_pipelines')
   })
 
+  it('a deal’s status is one read-only coloured label with its text, from the standard table and board; a fine deal has none', async () => {
+    const stage = attr(deals, 'attention')
+    expect(kitAttribute(stage, WORDS)).toMatchObject({ title: 'Status', type: 'select', readonly: true, system: true, config: { multiple: false, options: [{ id: 'overdue', title: 'Overdue', color: 'red' }, { id: 'due_today', title: 'Due today', color: 'orange' }, { id: 'no_next_step', title: 'No next step', color: 'yellow' }] } })
+    await crm.run('crm.record_create', ANNA, { object: 'deals', values: { name: 'Fine', stage: 'Lead', next_step: 'Call', next_step_on: '2027-01-05' } })
+    await crm.run('crm.record_create', ANNA, { object: 'deals', values: { name: 'Late', stage: 'Lead', next_step: 'Call', next_step_on: '2026-12-01' } })
+    for (const view of (await crm.run<{ views: ViewWire[] }>('crm.views_list', ANNA, { object: 'deals' })).views) {
+      const q = await crm.run<QueryWire>('crm.records_query', ANNA, savedQueryInput({ kind: 'object', object: 'deals' }, view))
+      expect(Object.fromEntries(q.rows.map((r) => [r.record.displayName, kitRow(r, deals, MAP).row.values.attention]))).toEqual({ Fine: [], Late: ['overdue'] })
+    }
+    expect(() => toCrmValue(stage, ['overdue'])).toThrow(/not written by hand/)
+  })
+
   it('the strength shows its band with the observable facts next to it, never a bare adjective', async () => {
     await crm.run('crm.record_create', ANNA, { object: 'people', values: { name: 'Ada', email_addresses: 'ada@acme.com' } })
     const mail = (id: string, at: Date, direction: 'inbound' | 'outbound') => ({
@@ -248,7 +260,7 @@ describe('views', () => {
     const views = (await crm.run<{ views: ViewWire[] }>('crm.views_list', ANNA, { object: 'deals' })).views
     const board = views.find((v) => v.kind === 'board')!
     const { view, rest } = fromCrmView(board, deals, look)
-    expect(view).toEqual({ id: board.id, name: 'Deals by stage', kind: 'board', filters: [], sorts: [], groupBy: 'stage', columns: [{ attribute: 'value' }, { attribute: 'owner' }, { attribute: 'associated_company' }], sumAttribute: 'value', shared: true })
+    expect(view).toEqual({ id: board.id, name: 'Deals by stage', kind: 'board', filters: [], sorts: [], groupBy: 'stage', columns: [{ attribute: 'attention' }, { attribute: 'value' }, { attribute: 'owner' }, { attribute: 'associated_company' }], sumAttribute: 'value', shared: true })
     expect(rest).toBeNull()
     const back = toCrmView(view, deals, rest)
     expect(back).toEqual({
@@ -257,7 +269,7 @@ describe('views', () => {
       filter: null,
       sorts: [],
       groupBy: 'stage',
-      columns: [{ attribute: 'name', width: null }, { attribute: 'value', width: null }, { attribute: 'owner', width: null }, { attribute: 'associated_company', width: null }],
+      columns: [{ attribute: 'name', width: null }, { attribute: 'attention', width: null }, { attribute: 'value', width: null }, { attribute: 'owner', width: null }, { attribute: 'associated_company', width: null }],
       sumAttribute: 'value',
       visibility: 'shared',
     })
@@ -285,10 +297,10 @@ describe('views', () => {
     const views = (await crm.run<{ views: ViewWire[] }>('crm.views_list', ANNA, { object: 'deals' })).views
     const board = views.find((v) => v.kind === 'board')!
     const input = savedQueryInput({ kind: 'object', object: 'deals' }, board)
-    expect(input).toEqual({ object: 'deals', sorts: [], attributes: ['name', 'value', 'owner', 'associated_company', 'stage'], limit: BOARD_LIMIT, offset: 0 })
+    expect(input).toEqual({ object: 'deals', sorts: [], attributes: ['name', 'attention', 'value', 'owner', 'associated_company', 'stage'], limit: BOARD_LIMIT, offset: 0 })
     await crm.run('crm.record_create', ANNA, { object: 'deals', values: { name: 'Big', stage: 'Lead', value: 5 } })
     const q = await crm.run<QueryWire>('crm.records_query', ANNA, input)
-    expect(Object.keys(q.rows[0]!.record.values).sort()).toEqual(['associated_company', 'name', 'owner', 'stage', 'value'])
+    expect(Object.keys(q.rows[0]!.record.values).sort()).toEqual(['associated_company', 'attention', 'name', 'owner', 'stage', 'value'])
     expect(savedQueryInput({ kind: 'list', list: 'x', object: 'deals' }, null)).toEqual({ list: 'x', limit: TABLE_PAGE, offset: 0 })
   })
 })

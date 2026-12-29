@@ -224,6 +224,18 @@ describe('/m/crm/attributes', () => {
     await expect(fieldActions.attributeUpdate({ locals: ada, request: formPost('/m/crm/attributes', 'attributeUpdate', { attributeId: s.id, op: 'explode' }) })).rejects.toMatchObject({ status: 400 })
   })
 
+  it('a deal’s stage is marked closed by its tick; a form without the tick leaves it as it is', async () => {
+    const stage = async () => (await fieldsAt('/m/crm/attributes?object=deals', 'ada')).crm!.attributes.find((a) => a.slug === 'stage')!
+    const s = await stage()
+    const [lead, , won] = s.options
+    const save = (fields: Record<string, string>) => fieldActions.attributeUpdate({ locals: locals('ada'), request: formPost('/m/crm/attributes', 'attributeUpdate', { attributeId: s.id, op: 'optionUpdate', ...fields }) })
+    await save({ optionId: lead!.id, optionTitle: 'Lead', closable: '1', closed: 'on' })
+    await save({ optionId: won!.id, optionTitle: 'Signed' })
+    expect((await stage()).options.map((o) => [o.title, o.closed])).toEqual([['Lead', true], ['In progress', false], ['Signed', true], ['Lost', true]])
+    await save({ optionId: won!.id, optionTitle: 'Signed', closable: '1' })
+    expect((await stage()).options[2]!.closed).toBe(false)
+  })
+
   it('a relation field creates its other side', async () => {
     const out = await fieldActions.attributeCreate({ locals: locals('ada'), request: formPost('/m/crm/attributes', 'attributeCreate', { object: 'deals', title: 'Partner', type: 'relation', relationObject: 'companies', inverseTitle: 'Partner deals', cardinality: 'many_to_one' }) })
     expect(out).toEqual({ action: 'attributeCreate', ok: true })

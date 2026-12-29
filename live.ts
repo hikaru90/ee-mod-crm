@@ -7,6 +7,7 @@ import {
   interactionsOf,
   planOf,
   privacyOf,
+  timeOf,
   type ContactsSync,
   type OfficialModuleContext,
 } from 'eigen-sdk/official'
@@ -25,6 +26,7 @@ import type { CrmStore } from './types'
  *  - plan: `planOf(ctx)`, feature `crm`;
  *  - people: `directoryOf(ctx)` (members, former members, groups) and `privacyOf(ctx)` for names;
  *  - the interaction ledger: `interactionsOf(ctx).summaryOf` (one key per record);
+ *  - where the person asking lives (`timeOf(ctx)`, else the company's zone): the day a next step is due;
  *  - the brain: `brainEntitiesOf(ctx)` (anchoring, anchor.ts) and `brain.entity_merge` through the
  *    registry as the person merging (record merge);
  *  - the sync (sync.ts): Contacts' port `contacts.sync` (`ctx.ports.get`, looked up at every use:
@@ -75,6 +77,7 @@ export async function crmDeps(): Promise<CrmDeps> {
       groups: () => directoryOf(ctx).groups(),
       privacy: (viewerId) => privacyOf(ctx).forViewer(viewerId),
     },
+    zoneOf: (personId) => timeOf(ctx).zoneOf(personId),
     summaryOf: (keys, now) => interactionsOf(ctx).summaryOf(keys, now),
     mergeBrainEntities: async (call, fromId, intoId) => {
       await ctx.registry.execute('brain.entity_merge', { fromId, intoId }, { principal: call.principal, requestId: call.requestId })

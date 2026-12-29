@@ -7,7 +7,8 @@ import type { CrmObject, CrmStore, NewAttribute, StandardAttribute, StandardObje
  *  - an object is created once (by slug); its standard views only then — a view the company deleted
  *    later is not brought back;
  *  - a missing standard attribute is added (a later version's new one); an existing one, archived or
- *    retitled, stays as it is. A relation pair is added together, when both objects exist.
+ *    retitled, stays as it is — also a company's own of another type, or one of a list over the object
+ *    (they share the object's slugs): the standard one is then not added. A relation pair is added together, when both objects exist.
  */
 export async function seedStandard(
   store: CrmStore,
@@ -49,10 +50,13 @@ export async function seedStandard(
 
   for (const def of objects) {
     const o = bySlug.get(def.slug)!
+    const onLists = new Set<string>()
+    for (const l of await store.lists(o.id)) for (const a of await store.attributes({ listId: l.id }, true)) onLists.add(a.slug)
     for (const a of def.attributes) {
       const have = await store.attributes({ objectId: o.id }, true)
       if (have.some((x) => x.slug === a.slug)) continue
       if (!a.relation) {
+        if (onLists.has(a.slug)) continue
         await store.addAttribute(asNew(o.id, a, null, def.slug), at)
         continue
       }

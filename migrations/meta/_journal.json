@@ -36,6 +36,13 @@
       "when": 1797700000001,
       "tag": "0005_view_pipelines",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797800000001,
+      "tag": "0006_deal_next_step",
+      "breakpoints": true
     }
   ]
 }

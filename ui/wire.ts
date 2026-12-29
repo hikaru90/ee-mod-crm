@@ -1,15 +1,15 @@
-import type { ActorWire, EntryWire, PipelineWire, RecordWire, ValueWire } from '../hydrate'
+import type { ActorWire, AttentionWire, EntryWire, PipelineWire, RecordWire, ValueWire } from '../hydrate'
 import type { Cardinality, FilterInput, SortSpec, ViewKind, ViewVisibility } from '../types'
 
 /**
  * The crm.* tool outputs as the pages read them (types only: tools.ts and hydrate.ts build them). The
  * pages are clients of these tools; nothing here is computed.
  */
-export type { ActorWire, EntryWire, PipelineWire, RecordWire, ValueWire }
+export type { ActorWire, AttentionWire, EntryWire, PipelineWire, RecordWire, ValueWire }
 
 export type ObjectWire = { id: string; slug: string; singular: string; plural: string; standard: boolean; ledger: boolean; recordCount?: number }
 
-export type OptionWire = { id: string; title: string; color: string | null; position: number; archived: boolean }
+export type OptionWire = { id: string; title: string; color: string | null; closed: boolean; position: number; archived: boolean }
 
 /** crm.attributes_list: one attribute (`on: entry` = a list attribute; `computed` = from the ledger or the record). */
 export type AttributeWire = {

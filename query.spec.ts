@@ -11,7 +11,7 @@ function attr(slug: string, type: AttributeType, over: Partial<Attribute> = {}):
   const id = `a-${slug}`
   return { id, objectId: 'o-deals', listId: null, slug, title: slug, type, multi: false, unique: false, required: false, standard: false, locked: false, config: {}, position: n++, archivedAt: null, createdAt: AT, options: [], ...over }
 }
-const opt = (attributeId: string, id: string, title: string, position: number) => ({ id, attributeId, title, color: null, position, archivedAt: null })
+const opt = (attributeId: string, id: string, title: string, position: number) => ({ id, attributeId, title, color: null, closed: false, position, archivedAt: null })
 
 const record = [
   attr('name', 'text'),

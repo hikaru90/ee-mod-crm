@@ -44,8 +44,8 @@ describe('typed values', () => {
   it('options by id or exact title (case-insensitive), never archived ones', () => {
     const a = attr('status', {
       options: [
-        { id: 'o1', attributeId: 'a', title: 'Lead', color: null, position: 0, archivedAt: null },
-        { id: 'o2', attributeId: 'a', title: 'Old', color: null, position: 1, archivedAt: AT },
+        { id: 'o1', attributeId: 'a', title: 'Lead', color: null, closed: false, position: 0, archivedAt: null },
+        { id: 'o2', attributeId: 'a', title: 'Old', color: null, closed: false, position: 1, archivedAt: AT },
       ],
     })
     expect(data(a, 'lead').optionId).toBe('o1')

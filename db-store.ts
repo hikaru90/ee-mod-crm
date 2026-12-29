@@ -18,6 +18,7 @@ import {
   type ListVisibility,
   type NewAttribute,
   type Note,
+  type NewOption,
   type OptionPatch,
   type QueryAst,
   type QueryPage,
@@ -66,8 +67,8 @@ type AttributeRow = {
   archived_at: Date | null
   created_at: Date
 }
-type OptionRow = { id: string; attribute_id: string; title: string; color: string | null; position: number; archived_at: Date | null }
-const toOption = (r: OptionRow): AttributeOption => ({ id: r.id, attributeId: r.attribute_id, title: r.title, color: r.color, position: r.position, archivedAt: r.archived_at })
+type OptionRow = { id: string; attribute_id: string; title: string; color: string | null; closed: boolean; position: number; archived_at: Date | null }
+const toOption = (r: OptionRow): AttributeOption => ({ id: r.id, attributeId: r.attribute_id, title: r.title, color: r.color, closed: r.closed, position: r.position, archivedAt: r.archived_at })
 const toAttribute = (r: AttributeRow, options: AttributeOption[]): Attribute => ({
   id: r.id,
   objectId: r.object_id,
@@ -327,7 +328,7 @@ export class PgCrmStore implements CrmStore {
       ORDER BY position, created_at`
     if (rows.length === 0) return []
     const options = await db<OptionRow[]>`
-      SELECT id::text, attribute_id::text, title, color, position, archived_at FROM attribute_option
+      SELECT id::text, attribute_id::text, title, color, closed, position, archived_at FROM attribute_option
       WHERE attribute_id = ANY(${rows.map((r) => r.id)}::uuid[]) ORDER BY position`
     const opts = options.map(toOption)
     return rows.map((r) => toAttribute(r, opts))
@@ -357,7 +358,7 @@ export class PgCrmStore implements CrmStore {
         ${at})
       RETURNING id::text`
     for (const [i, o] of a.options.entries())
-      await tx`INSERT INTO attribute_option (attribute_id, title, color, position) VALUES (${row!.id}::uuid, ${o.title}, ${o.color}, ${i})`
+      await tx`INSERT INTO attribute_option (attribute_id, title, color, closed, position) VALUES (${row!.id}::uuid, ${o.title}, ${o.color}, ${o.closed ?? false}, ${i})`
     return row!.id
   }
 
@@ -383,12 +384,12 @@ export class PgCrmStore implements CrmStore {
     return (await this.attribute(id))!
   }
 
-  async addOption(attributeId: string, option: { title: string; color: string | null }): Promise<AttributeOption> {
+  async addOption(attributeId: string, option: NewOption): Promise<AttributeOption> {
     try {
       const [row] = await this.sql<OptionRow[]>`
-        INSERT INTO attribute_option (attribute_id, title, color, position)
-        VALUES (${attributeId}::uuid, ${option.title}, ${option.color}, (SELECT coalesce(max(position) + 1, 0) FROM attribute_option WHERE attribute_id = ${attributeId}::uuid))
-        RETURNING id::text, attribute_id::text, title, color, position, archived_at`
+        INSERT INTO attribute_option (attribute_id, title, color, closed, position)
+        VALUES (${attributeId}::uuid, ${option.title}, ${option.color}, ${option.closed ?? false}, (SELECT coalesce(max(position) + 1, 0) FROM attribute_option WHERE attribute_id = ${attributeId}::uuid))
+        RETURNING id::text, attribute_id::text, title, color, closed, position, archived_at`
       return toOption(row!)
     } catch (err) {
       if (isUniqueViolation(err, 'attribute_option_title')) throw new Error(`This attribute has an option "${option.title}" already.`)
@@ -402,10 +403,11 @@ export class PgCrmStore implements CrmStore {
         UPDATE attribute_option SET
           title = CASE WHEN ${patch.title !== undefined} THEN ${patch.title ?? null} ELSE title END,
           color = CASE WHEN ${patch.color !== undefined} THEN ${patch.color ?? null} ELSE color END,
+          closed = CASE WHEN ${patch.closed !== undefined} THEN ${patch.closed ?? null}::boolean ELSE closed END,
           position = CASE WHEN ${patch.position !== undefined} THEN ${patch.position ?? null}::int ELSE position END,
           archived_at = CASE WHEN ${patch.archivedAt !== undefined} THEN ${patch.archivedAt ?? null}::timestamptz ELSE archived_at END
         WHERE id = ${asUuid(optionId)}::uuid
-        RETURNING id::text, attribute_id::text, title, color, position, archived_at`
+        RETURNING id::text, attribute_id::text, title, color, closed, position, archived_at`
       if (!rows[0]) throw new Error(`No option ${optionId}.`)
       return toOption(rows[0])
     } catch (err) {

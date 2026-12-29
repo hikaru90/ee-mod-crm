@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import { toolLocale, toolRefusal, type InteractionKeySummary, type Locale, type InteractionSummaryKey, type ModulePrivacyView, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
+import { ATTENTION_OBJECT, ATTENTIONS, dayIn, type Attention } from './attention'
 import { OPTION_COLORS, stageColors } from './colors'
 import { columnCount, parseCsv, toCsv, CSV_SEPARATORS } from './csv'
-import { displayNames, hydrate, namesFrom, type EntryWire, type Names, type PipelineWire, type RecordWire, type ValueWire } from './hydrate'
+import { displayNames, hydrate, namesFrom, type AttentionWire, type EntryWire, type Names, type PipelineWire, type RecordWire, type ValueWire } from './hydrate'
 import { compileFilter, compileQuery, compileSorts, opsFor, QueryError, sortable, QUERY_LIMIT_MAX, type QueryScope } from './query'
 import { IDENTITY_SLUGS, NAME_SLUG } from './standard'
 import { contactsError, ERRORS_SHOWN, runSyncPass, type SyncPorts } from './sync'
@@ -38,6 +39,7 @@ import {
   type FilterInput,
   type ListEntry,
   type NewAttribute,
+  type NewOption,
   type SortSpec,
   type ValueTarget,
   type View,
@@ -83,6 +85,8 @@ export type CrmDeps = {
   people: CrmPeople
   /** The ledger's aggregate per key (interactionsOf(ctx).summaryOf): one key per record. */
   summaryOf: (keys: InteractionSummaryKey[], now: Date) => Promise<InteractionKeySummary[]>
+  /** The time zone of whoever asks: the person's own, else the company's (timeOf(ctx).zoneOf). */
+  zoneOf: (personId: string) => Promise<string>
   /** brain.entity_merge as the caller (admins), through the registry. */
   mergeBrainEntities: (ctx: ToolContext, fromId: string, intoId: string) => Promise<void>
   /** Contacts' `contacts.sync` port and Email's audience (sync.ts). */
@@ -107,6 +111,8 @@ type Call = {
   names(): Promise<Names>
   groupsOfViewer(): Promise<Set<string>>
   memberIds(): Promise<Set<string>>
+  /** Today (YYYY-MM-DD) where the caller lives. */
+  today(): Promise<string>
 }
 
 /** A person (also through their assistant) is a member; a co-worker or an agent is the AI; a service is the system. */
@@ -123,10 +129,12 @@ function callOf(d: CrmDeps, ctx: ToolContext): Call {
   let names: Promise<Names> | null = null
   let groups: Promise<Set<string>> | null = null
   let members: Promise<Set<string>> | null = null
+  let today: Promise<string> | null = null
+  const at = d.now()
   return {
     d,
     ctx,
-    at: d.now(),
+    at,
     actor: actorOf(ctx),
     viewerId,
     admin: p.roles.includes('admin') || p.roles.includes('owner') || p.kind === 'service',
@@ -138,6 +146,7 @@ function callOf(d: CrmDeps, ctx: ToolContext): Call {
     groupsOfViewer: () =>
       (groups ??= (async () => (viewerId ? new Set((await d.people.groups()).filter((g) => g.memberIds.includes(viewerId)).map((g) => g.id)) : new Set<string>()))()),
     memberIds: () => (members ??= (async () => new Set((await d.people.members()).map((m) => m.id)))()),
+    today: () => (today ??= d.zoneOf(p.id).then((zone) => dayIn(zone, at))),
   }
 }
 
@@ -221,8 +230,8 @@ async function opsOf(c: Call, attrs: readonly Attribute[], input: ValuesInput): 
   const ops: WriteOp[] = []
   for (const [mode, map] of [['set', input.values], ['add', input.add], ['remove', input.remove]] as const) {
     for (const [slug, raw] of Object.entries(map ?? {})) {
-      if (SYSTEM_SLUGS.has(slug)) throw await refuse(c, 'invalid_input', 'crm_err_computed_write', { slug })
       const a = attrs.find((x) => x.slug === slug)
+      if (!a && SYSTEM_SLUGS.has(slug)) throw await refuse(c, 'invalid_input', 'crm_err_computed_write', { slug })
       if (!a) throw await refuse(c, 'invalid_input', 'crm_err_no_attribute_here', { slug })
       const values: ParsedValue[] = rawList(a, raw).map((v) => parseValue(a, v, { isMember: (id) => members.has(id) }))
       ops.push({ attribute: a, mode, values })
@@ -294,7 +303,7 @@ async function attributeWire(d: CrmDeps, a: Attribute, on: 'record' | 'entry') {
     locked: a.locked,
     archived: a.archivedAt !== null,
     position: a.position,
-    options: a.options.map((o) => ({ id: o.id, title: o.title, color: o.color, position: o.position, archived: o.archivedAt !== null })),
+    options: a.options.map((o) => ({ id: o.id, title: o.title, color: o.color, closed: o.closed, position: o.position, archived: o.archivedAt !== null })),
     currency: a.config.currency ?? null,
     relation,
     filterOps: [...opsFor(a.type)] as string[],
@@ -303,7 +312,7 @@ async function attributeWire(d: CrmDeps, a: Attribute, on: 'record' | 'entry') {
 }
 
 function computedWires(object: CrmObject, locale: Locale) {
-  return SYSTEM_ATTRIBUTES.filter((s) => !s.ledger || LEDGER_OBJECTS.has(object.slug)).map((s, i) => ({
+  return SYSTEM_ATTRIBUTES.filter((s) => !s.ledger || LEDGER_OBJECTS.has(object.slug)).filter((s) => s.slug !== 'attention' || object.slug === ATTENTION_OBJECT).map((s, i) => ({
     id: `system:${s.slug}`,
     slug: s.slug,
     title: crmMessages.t(s.titleKey, locale),
@@ -317,7 +326,7 @@ function computedWires(object: CrmObject, locale: Locale) {
     locked: true,
     archived: false,
     position: 10_000 + i,
-    options: [] as Array<{ id: string; title: string; color: string | null; position: number; archived: boolean }>,
+    options: (s.slug === 'attention' ? ATTENTIONS.map((o, position) => ({ id: o.id, title: crmMessages.t(o.titleKey, locale), color: o.color, closed: false, position, archived: false })) : []) as Array<{ id: string; title: string; color: string | null; closed: boolean; position: number; archived: boolean }>,
     currency: null,
     relation: null,
     filterOps: s.slug === 'created_at' ? ([...opsFor('created_at')] as string[]) : [],
@@ -328,14 +337,15 @@ function computedWires(object: CrmObject, locale: Locale) {
 /**
  * The computed attributes an object has now: `in_pipelines` only while the viewer sees a pipeline over it, with
  * every stage of those pipelines as its options (named with their list where there are several pipelines).
+ * One whose slug a field of the company's own (`own`) has already gives way to it.
  */
-async function computedNow(c: Call, object: CrmObject, locale: Locale) {
+async function computedNow(c: Call, object: CrmObject, locale: Locale, own: ReadonlySet<string>) {
   const over = await pipelinesOver(c, object.id)
   const options = over.flatMap(({ list, stage }) =>
-    stage.options.map((o) => ({ id: o.id, title: over.length > 1 ? `${o.title} · ${list.title}` : o.title, color: o.color, archived: o.archivedAt !== null })),
+    stage.options.map((o) => ({ id: o.id, title: over.length > 1 ? `${o.title} · ${list.title}` : o.title, color: o.color, closed: o.closed, archived: o.archivedAt !== null })),
   )
   return computedWires(object, locale)
-    .filter((w) => w.slug !== 'in_pipelines' || over.length > 0)
+    .filter((w) => !own.has(w.slug) && (w.slug !== 'in_pipelines' || over.length > 0))
     .map((w) => (w.slug === 'in_pipelines' ? { ...w, options: options.map((o, position) => ({ ...o, position })) } : w))
 }
 
@@ -353,7 +363,7 @@ const attributeSchema = z.object({
   locked: z.boolean(),
   archived: z.boolean(),
   position: z.number(),
-  options: z.array(z.object({ id: z.string(), title: z.string(), color: z.string().nullable(), position: z.number(), archived: z.boolean() })),
+  options: z.array(z.object({ id: z.string(), title: z.string(), color: z.string().nullable(), closed: z.boolean(), position: z.number(), archived: z.boolean() })),
   currency: z.string().nullable(),
   relation: z.object({ object: z.string().nullable(), inverseAttributeId: z.string(), inverseSlug: z.string().nullable(), cardinality: z.enum(CARDINALITIES) }).nullable(),
   filterOps: z.array(z.string()),
@@ -433,7 +443,11 @@ async function pipelinesOf(c: Call, object: CrmObject, recordIds: readonly strin
 }
 
 async function hydrateIo(c: Call) {
-  return { pipelinesOf: (object: CrmObject, recordIds: readonly string[]) => pipelinesOf(c, object, recordIds), store: c.d.store, names: await c.names(), now: c.at, summaryOf: c.d.summaryOf }
+  const attentionWire = async (a: Attention): Promise<AttentionWire> => {
+    const o = ATTENTIONS.find((x) => x.id === a)!
+    return { optionId: a, title: crmMessages.t(o.titleKey, await toolLocale(c.ctx)), color: o.color }
+  }
+  return { today: c.today, attentionWire, pipelinesOf: (object: CrmObject, recordIds: readonly string[]) => pipelinesOf(c, object, recordIds), store: c.d.store, names: await c.names(), now: c.at, summaryOf: c.d.summaryOf }
 }
 
 async function recordWires(c: Call, records: readonly CrmRecord[], include: ReadonlySet<string> | null): Promise<Map<string, RecordWire>> {
@@ -558,12 +572,13 @@ const writeValues = {
   remove: valuesInput.optional().describe('Several-value attributes: slug → values to remove.'),
 }
 const color = z.enum(OPTION_COLORS).nullable().optional()
-const optionInput = z.object({ title: z.string().trim().min(1).max(100), color: color.describe('Left out, a stage gets a colour of its own (never red, orange or yellow); a select choice gets none.') }).strict()
+const closed = z.boolean().describe('A stage nothing more is done in (won, lost): a deal there shows no status (attention). Default false.')
+const optionInput = z.object({ title: z.string().trim().min(1).max(100), color: color.describe('Left out, a stage gets a colour of its own (never red, orange or yellow); a select choice gets none.'), closed: closed.optional() }).strict()
 
 /** New options as they are stored: a stage nobody chose a colour for gets one of its own (colors.ts). */
-function coloured(type: AttributeType, options: ReadonlyArray<{ title: string; color?: string | null }>, before: readonly AttributeOption[] = []): Array<{ title: string; color: string | null }> {
+function coloured(type: AttributeType, options: ReadonlyArray<{ title: string; color?: string | null; closed?: boolean }>, before: readonly AttributeOption[] = []): NewOption[] {
   const colors = type === 'status' ? stageColors(options.map((o) => o.color), before) : options.map((o) => o.color ?? null)
-  return options.map((o, n) => ({ title: o.title, color: colors[n]! }))
+  return options.map((o, n) => ({ title: o.title, color: colors[n]!, closed: o.closed ?? false }))
 }
 
 const shareInput = z.object({ userIds: z.array(id).max(200).optional(), groupIds: z.array(id).max(200).optional() }).strict()
@@ -652,7 +667,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       options: z
         .object({
           add: z.array(optionInput).max(100).optional(),
-          update: z.array(z.object({ id, title: z.string().trim().min(1).max(100).optional(), color, position: z.number().int().min(-1000).max(1000).optional() }).strict()).max(100).optional(),
+          update: z.array(z.object({ id, title: z.string().trim().min(1).max(100).optional(), color, closed: closed.optional(), position: z.number().int().min(-1000).max(1000).optional() }).strict()).max(100).optional(),
           archive: z.array(id).max(100).optional(),
           restore: z.array(id).max(100).optional(),
         })
@@ -694,7 +709,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
       title: z.string().trim().min(1).max(100),
       object: slug,
       slug: slug.optional(),
-      stages: z.array(z.union([z.string().trim().min(1).max(100), optionInput])).min(2).max(30).optional().describe('Makes it a pipeline: a status list attribute "Stage" with these stages in order, and a board view by stage. A stage is its title, or { title, color }; without a color each gets one of its own. Recolour later: crm.attribute_update.'),
+      stages: z.array(z.union([z.string().trim().min(1).max(100), optionInput])).min(2).max(30).optional().describe('Makes it a pipeline: a status list attribute "Stage" with these stages in order, and a board view by stage. A stage is its title, or { title, color, closed }; without a color each gets one of its own. Recolour later: crm.attribute_update.'),
       visibility: z.enum(LIST_VISIBILITIES).default('team').describe('team: every member; private: you, admins and whom you share it with.'),
       shareWith: shareInput.optional(),
     })
@@ -886,7 +901,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     const scope = await scopeOf(c, lens)
     const columns = i.attributes ?? lens.view?.columns.map((col) => col.attribute) ?? [...scope.recordAttributes, ...scope.entryAttributes].map((a) => a.slug)
     const titles = new Map<string, string>([...scope.recordAttributes, ...scope.entryAttributes].map((a) => [a.slug, a.title]))
-    for (const s of computedWires(lens.object, await toolLocale(c.ctx))) titles.set(s.slug, s.title)
+    for (const s of computedWires(lens.object, await toolLocale(c.ctx))) if (!titles.has(s.slug)) titles.set(s.slug, s.title)
     const unknown = columns.filter((s) => !titles.has(s))
     if (unknown.length) throw await refuse(c, 'invalid_input', 'crm_err_no_attributes', { slugs: unknown.join(', ') })
     const rows: string[][] = [['record_id', ...columns.map((s) => titles.get(s)!)]]
@@ -916,14 +931,14 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     ),
     read(
       'crm.attributes_list',
-      'The attributes (columns) of an object, or of a list: for a list, its parent object’s attributes (on: record) and the list’s own (on: entry). Each with slug, title, type, whether it holds several values, is unique or required, its options (select, status: in order), currency, relation (object, inverse, cardinality), which filter operators it takes and whether it sorts. Computed attributes come last (computed: true): created_at, in_pipelines (the stage in each pipeline over this object, once there is one), and for people and companies last_interaction, next_meeting, interactions_30d, interactions_90d, strength, knows_best — shown, not written; only created_at filters and sorts.',
+      'The attributes (columns) of an object, or of a list: for a list, its parent object’s attributes (on: record) and the list’s own (on: entry). Each with slug, title, type, whether it holds several values, is unique or required, its options (select, status: in order; closed: a stage nothing more is done in), currency, relation (object, inverse, cardinality), which filter operators it takes and whether it sorts. Computed attributes come last (computed: true): created_at, in_pipelines (the stage in each pipeline over this object, once there is one), for deals attention (what needs doing: overdue, due today, no next step), and for people and companies last_interaction, next_meeting, interactions_30d, interactions_90d, strength, knows_best — shown, not written; only created_at filters and sorts.',
       attributesInput,
       async (c, i: z.infer<typeof attributesInput>) => {
         const t = await attributeTarget(c, i)
         const own = await c.d.store.attributes({ objectId: t.object.id }, i.includeArchived)
         const wires = [...(await Promise.all(own.map((a) => attributeWire(c.d, a, 'record'))))]
         if (t.list) wires.push(...(await Promise.all((await c.d.store.attributes({ listId: t.list.id }, i.includeArchived)).map((a) => attributeWire(c.d, a, 'entry')))))
-        return { object: objectWire(t.object), list: t.list ? { id: t.list.id, slug: t.list.slug, title: t.list.title } : null, attributes: [...wires, ...(await computedNow(c, t.object, await toolLocale(c.ctx)))] }
+        return { object: objectWire(t.object), list: t.list ? { id: t.list.id, slug: t.list.slug, title: t.list.title } : null, attributes: [...wires, ...(await computedNow(c, t.object, await toolLocale(c.ctx), new Set(wires.map((w) => w.slug))))] }
       },
       z.object({ object: z.object({ id: z.string(), slug: z.string(), singular: z.string(), plural: z.string(), standard: z.boolean(), ledger: z.boolean() }), list: z.object({ id: z.string(), slug: z.string(), title: z.string() }).nullable(), attributes: z.array(attributeSchema) }),
     ),
@@ -1014,7 +1029,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     ),
     write(
       'crm.attribute_update',
-      'Change an attribute: its title, whether it is required, and its options (select choices, status stages): add, rename, recolour (color: grey, blue, teal, green, purple, pink, or yellow, orange, red), reorder (position), archive and restore. Options are never deleted; archived ones stay on the values that hold them. The type and slug never change.',
+      'Change an attribute: its title, whether it is required, and its options (select choices, status stages): add, rename, recolour (color: grey, blue, teal, green, purple, pink, or yellow, orange, red), mark a stage closed (closed: true, a deal there shows no status), reorder (position), archive and restore. Options are never deleted; archived ones stay on the values that hold them. The type and slug never change.',
       'internal',
       'Changed an attribute in the CRM',
       attributeUpdateInput,
@@ -1028,7 +1043,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
         if (foreign.length) throw await refuse(c, 'invalid_input', 'crm_err_not_options', { slug: a.slug, ids: foreign.join(', ') })
         await asInput(async () => {
           for (const o of coloured(a.type, i.options?.add ?? [], a.options)) await c.d.store.addOption(a.id, o)
-          for (const u of i.options?.update ?? []) await c.d.store.updateOption(u.id, { title: u.title, color: u.color, position: u.position })
+          for (const u of i.options?.update ?? []) await c.d.store.updateOption(u.id, { title: u.title, color: u.color, closed: u.closed, position: u.position })
           for (const x of i.options?.archive ?? []) await c.d.store.updateOption(x, { archivedAt: c.at })
           for (const x of i.options?.restore ?? []) await c.d.store.updateOption(x, { archivedAt: null })
         })
@@ -1057,7 +1072,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     // ── records ─────────────────────────────────────────────────────────────────────────────
     read(
       'crm.records_query',
-      'Records of an object, entries of a list, or a saved view’s rows: Attio-style filter ({"stage":"Won"}, {"value":{"$gte":1000}}, {"$or":[…]}, {"$not":{…}}, "@me" for member attributes), sorts (empty values last), limit/offset paging with the total. Each row: the record with its values by slug (typed, with who set them and when) and, for a list, the entry with its list-attribute values. attributes limits the answered slugs (the visible columns); groupBy also counts rows per option of a select/status attribute (a board’s columns).',
+      'Records of an object, entries of a list, or a saved view’s rows: Attio-style filter ({"stage":"Won"}, {"value":{"$gte":1000}}, {"$or":[…]}, {"$not":{…}}, "@me" for member attributes), sorts (empty values last), limit/offset paging with the total. Each row: the record with its values by slug (typed, with who set them and when) and, for a list, the entry with its list-attribute values. attributes limits the answered slugs (the visible columns); For deals, attention says what needs doing about the next step (shown, not filtered: filter next_step_on). groupBy also counts rows per option of a select/status attribute (a board’s columns).',
       queryInput,
       async (c, i: z.infer<typeof queryInput>) => {
         const lens = await lensOf(c, i)
@@ -1089,7 +1104,7 @@ export function createCrmTools(deps: () => Promise<CrmDeps>): ToolDescriptor[] {
     ),
     read(
       'crm.record_get',
-      'One record with every value (typed, with who set it and when), its computed attributes (created_at; in_pipelines: the pipelines it is in with its stage; for people and companies last interaction, next meeting, interactions in 30/90 days, connection strength 0–100 with its band, who knows them best), its brain anchor, and the lists you can see it in with its entry there (list-attribute values such as the stage). Notes: crm.notes_list; a value’s history: crm.record_value_history.',
+      'One record with every value (typed, with who set it and when), its computed attributes (created_at; in_pipelines: the pipelines it is in with its stage; for deals attention: next step overdue, due today or missing, null when fine or the stage is closed; for people and companies last interaction, next meeting, interactions in 30/90 days, connection strength 0–100 with its band, who knows them best), its brain anchor, and the lists you can see it in with its entry there (list-attribute values such as the stage). Notes: crm.notes_list; a value’s history: crm.record_value_history.',
       recordIdInput,
       async (c, i: z.infer<typeof recordIdInput>) => {
         const r = await recordOf(c, i.recordId)
