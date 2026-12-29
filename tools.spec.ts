@@ -322,7 +322,10 @@ describe('lists and pipelines', () => {
     expect(colours(stage)).toEqual([['Intro', 'blue'], ['Stuck', 'red'], ['Offer', 'purple']])
     const upd = await run('crm.attribute_update', ANNA, { attributeId: stage.id, options: { add: [{ title: 'Won' }], update: [{ id: stage.options[0].id, color: 'green' }] } })
     expect(colours(upd.attribute)).toEqual([['Intro', 'green'], ['Stuck', 'red'], ['Offer', 'purple'], ['Won', 'teal']])
-    await expect(run('crm.attribute_update', ANNA, { attributeId: stage.id, options: { update: [{ id: stage.options[0].id, color: 'turquoise' }] } })).rejects.toThrow(/color/)
+    // The input stays as published (core-api): any name up to 30 characters, one the kit does not know is shown neutral.
+    const other = await run('crm.attribute_update', ANNA, { attributeId: stage.id, options: { update: [{ id: stage.options[0].id, color: 'turquoise' }] } })
+    expect(colours(other.attribute)[0]).toEqual(['Intro', 'turquoise'])
+    await expect(run('crm.attribute_update', ANNA, { attributeId: stage.id, options: { update: [{ id: stage.options[0].id, color: 'x'.repeat(31) }] } })).rejects.toThrow(/color/)
     const source = await run('crm.attribute_create', ANNA, { list: 'sales', title: 'Source', type: 'select', options: [{ title: 'Fair' }] })
     expect(colours(source.attribute)).toEqual([['Fair', null]])
     const deals = await run('crm.attributes_list', ANNA, { object: 'deals' })

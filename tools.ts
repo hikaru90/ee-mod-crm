@@ -571,9 +571,10 @@ const writeValues = {
   add: valuesInput.optional().describe('Several-value attributes: slug → values to add.'),
   remove: valuesInput.optional().describe('Several-value attributes: slug → values to remove.'),
 }
-const color = z.enum(OPTION_COLORS).nullable().optional()
+/** Any name is taken, as since 0.1 (the contract keeps an accepted input); one the kit has no tone for is shown neutral. */
+const color = z.string().trim().min(1).max(30).nullable().optional().describe(`One of ${OPTION_COLORS.filter((c) => c !== 'gray').join(', ')}; another name is shown neutral.`)
 const closed = z.boolean().describe('A stage nothing more is done in (won, lost): a deal there shows no status (attention). Default false.')
-const optionInput = z.object({ title: z.string().trim().min(1).max(100), color: color.describe('Left out, a stage gets a colour of its own (never red, orange or yellow); a select choice gets none.'), closed: closed.optional() }).strict()
+const optionInput = z.object({ title: z.string().trim().min(1).max(100), color: color.describe('grey, blue, teal, green, yellow, orange, red, purple or pink (another name is shown neutral). Left out, a stage gets a colour of its own (never red, orange or yellow); a select choice gets none.'), closed: closed.optional() }).strict()
 
 /** New options as they are stored: a stage nobody chose a colour for gets one of its own (colors.ts). */
 function coloured(type: AttributeType, options: ReadonlyArray<{ title: string; color?: string | null; closed?: boolean }>, before: readonly AttributeOption[] = []): NewOption[] {
