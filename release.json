@@ -1,6 +1,6 @@
 {
   "id": "crm",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "coreApi": "^1.22.0",
   "mounts": [
     {
